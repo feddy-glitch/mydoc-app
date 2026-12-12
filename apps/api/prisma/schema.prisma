@@ -1,0 +1,390 @@
+// MyDoc Platform — схема БД прототипа.
+// Все данные в демо-базе искусственные.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  PATIENT
+  RELATIVE // родственник с делегированным доступом
+  DOCTOR
+  REGISTRAR
+  ADMIN
+}
+
+enum AppointmentStatus {
+  PENDING_CONFIRMATION
+  CONFIRMED
+  CHECKED_IN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum VisitStatus {
+  DRAFT
+  SIGNED
+  AMENDED
+}
+
+enum LabStatus {
+  ORDERED
+  IN_PROGRESS
+  READY
+}
+
+enum SyncStatus {
+  PENDING
+  SENT
+  CONFIRMED
+  FAILED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  phone        String   @unique
+  passwordHash String
+  fullName     String
+  role         Role
+  locale       String   @default("ru")
+  mfaEnabled   Boolean  @default(false)
+  patientId    String?  @unique
+  patient      Patient? @relation(fields: [patientId], references: [id])
+  doctorId     String?  @unique
+  doctor       Doctor?  @relation(fields: [doctorId], references: [id])
+  clinicId     String? // область полномочий администратора/регистратора
+  clinic       Clinic?  @relation(fields: [clinicId], references: [id])
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  delegationsGiven    Delegation[]   @relation("delegationPatientUser")
+  delegationsReceived Delegation[]   @relation("delegationRelative")
+  notifications       Notification[]
+  auditLogs           AuditLog[]
+}
+
+model Clinic {
+  id          String   @id
+  name        String
+  city        String
+  description String   @default("")
+  color       String   @default("#1E6FD9")
+  phone       String   @default("")
+  version     Int      @default(1)
+  updatedAt   DateTime @updatedAt
+  branches    Branch[]
+  users       User[]
+}
+
+model Branch {
+  id           String        @id
+  clinicId     String
+  clinic       Clinic        @relation(fields: [clinicId], references: [id])
+  name         String
+  address      String
+  lat          Float?
+  lng          Float?
+  phone        String
+  workHours    String
+  version      Int           @default(1)
+  updatedAt    DateTime      @updatedAt
+  rooms        Room[]
+  doctors      DoctorBranch[]
+  appointments Appointment[]
+  schedules    ScheduleRule[]
+}
+
+model Room {
+  id        String         @id @default(cuid())
+  branchId  String
+  branch    Branch         @relation(fields: [branchId], references: [id])
+  number    String
+  floor     Int            @default(1)
+  purpose   String         @default("")
+  schedules ScheduleRule[]
+}
+
+model Specialty {
+  id      String   @id
+  name    String
+  nameKk  String   @default("")
+  nameEn  String   @default("")
+  icon    String   @default("medkit-outline")
+  doctors Doctor[]
+}
+
+model Doctor {
+  id              String         @id
+  fullName        String
+  specialtyId     String
+  specialty       Specialty      @relation(fields: [specialtyId], references: [id])
+  experienceYears Int
+  category        String
+  rating          Float          @default(5)
+  price           Int
+  isActive        Boolean        @default(true)
+  branches        DoctorBranch[]
+  schedules       ScheduleRule[]
+  appointments    Appointment[]
+  user            User?
+}
+
+model DoctorBranch {
+  doctorId String
+  branchId String
+  doctor   Doctor @relation(fields: [doctorId], references: [id])
+  branch   Branch @relation(fields: [branchId], references: [id])
+
+  @@id([doctorId, branchId])
+}
+
+/// Правило рабочего расписания врача: день недели, часы, кабинет
+model ScheduleRule {
+  id          String  @id @default(cuid())
+  doctorId    String
+  doctor      Doctor  @relation(fields: [doctorId], references: [id])
+  branchId    String
+  branch      Branch  @relation(fields: [branchId], references: [id])
+  roomId      String?
+  room        Room?   @relation(fields: [roomId], references: [id])
+  weekday     Int // 1 = Пн ... 6 = Сб
+  startMinute Int // минуты от полуночи
+  endMinute   Int
+  slotMinutes Int     @default(30)
+  isActive    Boolean @default(true)
+  version     Int     @default(1)
+}
+
+model Patient {
+  id               String        @id
+  fullName         String
+  birthDate        DateTime
+  gender           String
+  iin              String        @unique
+  phone            String
+  bloodType        String?
+  allergies        String[]
+  chronic          String[]
+  surgeries        String[]
+  attachedClinicId String?
+  user             User?
+  appointments     Appointment[]
+  visits           Visit[]
+  labResults       LabResult[]
+  prescriptions    Prescription[]
+  documents        Document[]
+  delegations      Delegation[]
+}
+
+model Appointment {
+  id             String            @id @default(cuid())
+  patientId      String
+  patient        Patient           @relation(fields: [patientId], references: [id])
+  doctorId       String
+  doctor         Doctor            @relation(fields: [doctorId], references: [id])
+  branchId       String
+  branch         Branch            @relation(fields: [branchId], references: [id])
+  start          DateTime
+  end            DateTime
+  status         AppointmentStatus @default(CONFIRMED)
+  reason         String?
+  checkInCode    String            @unique @default(cuid()) // QR-код для регистратуры
+  queueNumber    Int?
+  createdById    String?
+  version        Int               @default(1)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  visit          Visit?
+  syncStatus     SyncStatus        @default(PENDING)
+
+  @@index([doctorId, start])
+  @@index([patientId, start])
+}
+
+/// Запись о приёме (клиническая). Подписанная запись не перезаписывается:
+/// исправления оформляются как новая ревизия в ClinicalRevision.
+model Visit {
+  id              String      @id @default(cuid())
+  appointmentId   String?     @unique
+  appointment     Appointment? @relation(fields: [appointmentId], references: [id])
+  patientId       String
+  patient         Patient     @relation(fields: [patientId], references: [id])
+  doctorId        String
+  branchId        String
+  date            DateTime
+  complaints      String
+  anamnesis       String
+  objective       String
+  diagnosisCode   String
+  diagnosisName   String
+  recommendations String
+  protocolId      String?
+  status          VisitStatus @default(DRAFT)
+  version         Int         @default(1)
+  signedAt        DateTime?
+  signedById      String?
+  contentHash     String? // SHA-256 содержимого на момент подписи
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  prescriptions   Prescription[]
+}
+
+/// История изменений клинических данных: кто, когда, что изменил
+model ClinicalRevision {
+  id        String   @id @default(cuid())
+  entity    String // Visit | Prescription | LabResult | Document
+  entityId  String
+  patientId String
+  version   Int
+  authorId  String
+  action    String // create | sign | amend | upload | result
+  snapshot  Json
+  reason    String?
+  createdAt DateTime @default(now())
+
+  @@index([patientId, createdAt])
+  @@index([entity, entityId])
+}
+
+model LabResult {
+  id          String    @id @default(cuid())
+  patientId   String
+  patient     Patient   @relation(fields: [patientId], references: [id])
+  title       String
+  category    String // lab | imaging | functional
+  orderedById String?
+  branchId    String
+  date        DateTime
+  status      LabStatus @default(ORDERED)
+  values      Json      @default("[]")
+  conclusion  String?
+  source      String    @default("lab") // lab | external_upload
+  version     Int       @default(1)
+  createdAt   DateTime  @default(now())
+}
+
+model Prescription {
+  id           String   @id @default(cuid())
+  patientId    String
+  patient      Patient  @relation(fields: [patientId], references: [id])
+  doctorId     String
+  visitId      String?
+  visit        Visit?   @relation(fields: [visitId], references: [id])
+  drug         String
+  dosage       String
+  schedule     String
+  durationDays Int
+  startDate    DateTime
+  status       String   @default("active")
+  note         String?
+  createdAt    DateTime @default(now())
+}
+
+model Document {
+  id          String   @id @default(cuid())
+  patientId   String
+  patient     Patient  @relation(fields: [patientId], references: [id])
+  type        String // certificate | discharge | referral | conclusion | sick_leave | external
+  title       String
+  date        DateTime
+  issuedBy    String
+  branchId    String?
+  body        String
+  sizeKb      Int      @default(40)
+  signed      Boolean  @default(false)
+  signedAt    DateTime?
+  contentHash String?
+  shareWithRelatives Boolean @default(false)
+  createdAt   DateTime @default(now())
+}
+
+model ClinicalProtocol {
+  id          String   @id
+  title       String
+  icd         String[]
+  specialtyIds String[]
+  data        Json // критерии, обследования, лечение, шаблон
+}
+
+/// Делегированный доступ родственника (по согласию пациента)
+model Delegation {
+  id            String    @id @default(cuid())
+  patientId     String
+  patient       Patient   @relation(fields: [patientId], references: [id])
+  grantedById   String
+  grantedBy     User      @relation("delegationPatientUser", fields: [grantedById], references: [id])
+  relativeId    String?
+  relative      User?     @relation("delegationRelative", fields: [relativeId], references: [id])
+  relativePhone String
+  relativeName  String
+  permissions   String[] // book | view_appointments | reminders | view_shared_documents
+  status        String    @default("pending") // pending | active | revoked
+  inviteCode    String
+  createdAt     DateTime  @default(now())
+  confirmedAt   DateTime?
+  revokedAt     DateTime?
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  // В push уходит только нейтральный текст, без медицинских сведений
+  title     String
+  body      String
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  actor     User?    @relation(fields: [actorId], references: [id])
+  actorRole String?
+  action    String
+  entity    String?
+  entityId  String?
+  patientId String?
+  result    String   @default("ok") // ok | denied | error
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([patientId])
+}
+
+/// Идемпотентность: повторная отправка той же операции возвращает прежний ответ
+model IdempotencyRecord {
+  key        String   @id
+  userId     String
+  route      String
+  statusCode Int
+  response   Json
+  createdAt  DateTime @default(now())
+}
+
+/// Исходящая очередь интеграции с MyDoc / МИС клиник (outbox)
+model IntegrationEvent {
+  id          String     @id @default(cuid())
+  direction   String // outbound | inbound
+  type        String
+  entityId    String
+  payload     Json
+  status      SyncStatus @default(PENDING)
+  attempts    Int        @default(0)
+  lastError   String?
+  nextRetryAt DateTime   @default(now())
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([status, nextRetryAt])
+}

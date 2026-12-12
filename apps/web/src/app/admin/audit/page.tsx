@@ -1,0 +1,42 @@
+"use client";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { PageTitle } from "@/components/shell";
+import { Badge, Card, Input, Select, Spinner } from "@/components/ui";
+import { api } from "@/lib/api";
+import { ROLE_LABEL } from "@/lib/format";
+
+export default function AuditPage() {
+  const [action, setAction] = useState("");
+  const [result, setResult] = useState("");
+  const q = useQuery({ queryKey: ["audit", action, result], queryFn: () => api<any[]>(`/admin/audit?action=${encodeURIComponent(action)}&result=${result}`), refetchInterval: 10000 });
+  return (
+    <>
+      <PageTitle>Журнал системных событий</PageTitle>
+      <p className="-mt-3 mb-4 text-sm text-muted">Фиксируются вход, просмотр медкарт, изменения записей и отказы в доступе. В журнале хранятся идентификаторы, без медицинского содержания.</p>
+      <div className="mb-4 flex flex-wrap gap-2">
+        <div className="w-64"><Input placeholder="Действие, напр. ehr.view" value={action} onChange={(e) => setAction(e.target.value)} aria-label="Фильтр по действию" /></div>
+        <div className="w-48"><Select value={result} onChange={(e) => setResult(e.target.value)} aria-label="Результат"><option value="">Все результаты</option><option value="ok">Успешно</option><option value="denied">Отказ в доступе</option></Select></div>
+      </div>
+      {q.isLoading ? <Spinner /> : (
+        <Card>
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs text-muted"><tr><th className="py-2">Время</th><th>Кто</th><th>Действие</th><th>Объект</th><th>Пациент</th><th>Результат</th></tr></thead>
+            <tbody>
+              {q.data?.map((e) => (
+                <tr key={e.id} className="border-t border-border">
+                  <td className="py-1 tabular-nums">{new Date(e.createdAt).toLocaleString("ru-RU")}</td>
+                  <td>{e.actor?.fullName ?? "—"} <span className="text-xs text-muted">{ROLE_LABEL[e.actorRole] ?? ""}</span></td>
+                  <td className="font-mono text-xs">{e.action}</td>
+                  <td className="text-xs">{e.entity} {e.entityId?.slice(0, 10)}</td>
+                  <td className="font-mono text-xs">{e.patientId ?? ""}</td>
+                  <td><Badge className={e.result === "ok" ? "bg-emerald-100 text-emerald-900" : "bg-red-100 text-red-900"}>{e.result === "ok" ? "успешно" : "отказ"}</Badge></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      )}
+    </>
+  );
+}

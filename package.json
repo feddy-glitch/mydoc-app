@@ -1,0 +1,13 @@
+{
+  "name": "mydoc-platform",
+  "private": true,
+  "description": "MyDoc — единая медицинская платформа: мобильное приложение пациента, Web-панель врача и администратора, API-сервер",
+  "scripts": {
+    "install:all": "npm --prefix apps/api install && npm --prefix apps/web install && npm --prefix apps/mobile install",
+    "db:setup": "npm --prefix apps/api run db:migrate && npm --prefix apps/api run db:seed",
+    "api": "npm --prefix apps/api run dev",
+    "web": "npm --prefix apps/web run dev",
+    "mobile": "npm --prefix apps/mobile start",
+    "typecheck": "npm --prefix apps/api run typecheck && (cd apps/web && npx tsc --noEmit) && (cd apps/mobile && npx tsc --noEmit)"
+  }
+}

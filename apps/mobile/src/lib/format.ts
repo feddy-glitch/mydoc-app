@@ -1,0 +1,27 @@
+import type { Lang } from '../i18n';
+
+const LOCALE: Record<Lang, string> = { ru: 'ru-RU', kk: 'kk-KZ', en: 'en-GB' };
+const TZ = 'Asia/Almaty';
+const opt = (o: Intl.DateTimeFormatOptions) => ({ ...o, timeZone: TZ });
+
+export const fmtTime = (iso: string, l: Lang = 'ru') => new Date(iso).toLocaleTimeString(LOCALE[l], opt({ hour: '2-digit', minute: '2-digit' }));
+export const fmtDate = (iso: string, l: Lang = 'ru') => new Date(iso).toLocaleDateString(LOCALE[l], opt({ day: 'numeric', month: 'long', year: 'numeric' }));
+export const fmtDay = (iso: string, l: Lang = 'ru') => new Date(iso).toLocaleDateString(LOCALE[l], opt({ weekday: 'long', day: 'numeric', month: 'long' }));
+export const fmtShort = (iso: string, l: Lang = 'ru') => new Date(iso).toLocaleDateString(LOCALE[l], opt({ weekday: 'short', day: 'numeric', month: 'short' }));
+
+/** 'YYYY-MM-DD' в местном времени Казахстана */
+export const kzDate = (d = new Date()) => new Date(d.getTime() + 5 * 3600e3).toISOString().slice(0, 10);
+export const addDays = (d: string, n: number) => new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10) + n)).toISOString().slice(0, 10);
+export const dayIso = (d: string) => `${d}T06:00:00.000Z`; // полдень по KZ — для форматирования дня
+
+export const isUpcoming = (a: { start: string; end?: string; status: string }) => new Date(a.end ?? a.start).getTime() > Date.now() - 3600e3 && ['CONFIRMED', 'PENDING_CONFIRMATION', 'CHECKED_IN', 'IN_PROGRESS'].includes(a.status);
+
+export const APPT_LABEL: Record<string, { ru: string; kk: string; en: string; tone: 'info' | 'warning' | 'success' | 'neutral' | 'danger'; icon: any }> = {
+  PENDING_CONFIRMATION: { ru: 'Ждёт подтверждения', kk: 'Растауды күтуде', en: 'Pending', tone: 'warning', icon: 'time-outline' },
+  CONFIRMED: { ru: 'Подтверждена', kk: 'Расталды', en: 'Confirmed', tone: 'success', icon: 'checkmark-circle-outline' },
+  CHECKED_IN: { ru: 'Вы в очереди', kk: 'Кезектесіз', en: 'Checked in', tone: 'info', icon: 'people-outline' },
+  IN_PROGRESS: { ru: 'Идёт приём', kk: 'Қабылдау жүріп жатыр', en: 'In progress', tone: 'warning', icon: 'medkit-outline' },
+  COMPLETED: { ru: 'Состоялась', kk: 'Өтті', en: 'Completed', tone: 'neutral', icon: 'checkmark-done-outline' },
+  CANCELLED: { ru: 'Отменена', kk: 'Тоқтатылды', en: 'Cancelled', tone: 'neutral', icon: 'close-circle-outline' },
+  NO_SHOW: { ru: 'Неявка', kk: 'Келмеді', en: 'No-show', tone: 'danger', icon: 'alert-circle-outline' },
+};

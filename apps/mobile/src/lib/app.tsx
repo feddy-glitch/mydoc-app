@@ -1,0 +1,216 @@
+import NetInfo from '@react-native-community/netinfo';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppState, useColorScheme } from 'react-native';
+import EventSource from 'react-native-sse';
+import { dictionaries, type Lang, type TKey } from '../i18n';
+import { API_URL, flushQueue, get, getQueue, onUnauthorized, send, subscribeQueue, type PendingOp } from './api';
+import { prefs, secureCache, secureToken } from './secure';
+import { dark, light, type Colors } from './theme';
+
+export interface User {
+  id: string;
+  role: 'PATIENT' | 'RELATIVE' | 'DOCTOR' | 'REGISTRAR' | 'ADMIN';
+  fullName: string;
+  patientId?: string | null;
+}
+
+export interface Settings {
+  lang: Lang;
+  simple: boolean;
+  theme: 'system' | 'light' | 'dark';
+  textScale: 1 | 1.2 | 1.4;
+}
+const DEFAULT_SETTINGS: Settings = { lang: 'ru', simple: false, theme: 'system', textScale: 1 };
+
+interface AppCtx {
+  ready: boolean;
+  user: User | null;
+  settings: Settings;
+  setSettings: (p: Partial<Settings>) => void;
+  t: (k: TKey) => string;
+  c: Colors;
+  isDark: boolean;
+  /** Множитель размеров: текст, отступы, высота кнопок */
+  s: number;
+  login: (phone: string, password: string) => Promise<void>;
+  logout: () => Promise<void>;
+  // Синхронизация
+  net: 'online' | 'offline';
+  lastSync: Date | null;
+  pending: PendingOp[];
+  revision: number;
+  invalidate: () => void;
+  syncMessage: string | null;
+  clearSyncMessage: () => void;
+}
+
+const Ctx = createContext<AppCtx>(null!);
+export const useApp = () => useContext(Ctx);
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const scheme = useColorScheme();
+  const [ready, setReady] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [settings, setSettingsState] = useState<Settings>(DEFAULT_SETTINGS);
+  const [net, setNet] = useState<'online' | 'offline'>('online');
+  const [lastSync, setLastSync] = useState<Date | null>(null);
+  const [pending, setPending] = useState<PendingOp[]>([]);
+  const [revision, setRevision] = useState(0);
+  const [syncMessage, setSyncMessage] = useState<string | null>(null);
+  const seq = useRef(0);
+
+  const invalidate = useCallback(() => setRevision((r) => r + 1), []);
+
+  // Восстановление настроек и сессии
+  useEffect(() => {
+    (async () => {
+      setSettingsState({ ...DEFAULT_SETTINGS, ...(await prefs.get<Partial<Settings>>('settings', {})) });
+      setPending(await getQueue());
+      if (await secureToken.get()) {
+        try {
+          const me = await get<User>('/auth/me', 'me');
+          setUser(me.data);
+        } catch {
+          await secureToken.clear();
+        }
+      }
+      setReady(true);
+    })();
+    return subscribeQueue(setPending);
+  }, []);
+
+  const setSettings = useCallback((p: Partial<Settings>) => {
+    setSettingsState((s) => {
+      const next = { ...s, ...p };
+      prefs.set('settings', next);
+      return next;
+    });
+  }, []);
+
+  const logout = useCallback(async () => {
+    await secureToken.clear();
+    await secureCache.wipe(); // локальные медданные удаляются при выходе
+    setUser(null);
+  }, []);
+  useEffect(() => onUnauthorized(() => logout()), [logout]);
+
+  const login = useCallback(async (phone: string, password: string) => {
+    const r = await send<{ accessToken?: string; user?: User; mfaRequired?: boolean }>('/auth/login', { phone, password });
+    if (!r.accessToken || !r.user) throw new Error('Для сотрудников используйте Web-панель');
+    if (!['PATIENT', 'RELATIVE'].includes(r.user.role)) throw new Error('Мобильное приложение — для пациентов и их родственников. Врачи работают в Web-панели.');
+    await secureToken.set(r.accessToken);
+    setUser(r.user);
+  }, []);
+
+  // Отправка очереди и обновление данных при восстановлении связи
+  const onReconnect = useCallback(async () => {
+    const { ok, failed } = await flushQueue();
+    if (!ok.length && !failed.length && (await getQueue()).length) return; // связи всё ещё нет
+    if (ok.length) setSyncMessage(`Отправлено после восстановления связи: ${ok.map((o) => o.title).join(', ')}`);
+    if (failed.length) setSyncMessage(`Не удалось выполнить: ${failed.map((o) => `${o.title} — ${o.lastError}`).join('; ')}`);
+    setLastSync(new Date());
+    invalidate();
+  }, [invalidate]);
+
+  useEffect(() => {
+    return NetInfo.addEventListener((s) => {
+      const online = s.isConnected !== false && s.isInternetReachable !== false;
+      setNet((prev) => {
+        if (online && prev === 'offline') onReconnect();
+        return online ? 'online' : 'offline';
+      });
+    });
+  }, [onReconnect]);
+
+  // Автоматическая повторная попытка отправки, пока в очереди что-то есть
+  useEffect(() => {
+    if (!pending.length) return;
+    const timer = setInterval(() => {
+      onReconnect().catch(() => undefined);
+    }, 10000);
+    return () => clearInterval(timer);
+  }, [pending.length, onReconnect]);
+
+  // Оперативные обновления: SSE, пока приложение на экране (экономия батареи в фоне)
+  useEffect(() => {
+    if (!user) return;
+    let es: EventSource | null = null;
+    let poll: ReturnType<typeof setInterval>;
+    const start = async () => {
+      const token = await secureToken.get();
+      es = new EventSource(`${API_URL}/sync/events?access_token=${token}`, { pollingInterval: 5000 });
+      es.addEventListener('open', () => {
+        setNet('online');
+        setLastSync(new Date());
+      });
+      es.addEventListener('message' as any, () => undefined);
+      (es as any).addEventListener('sync', (e: any) => {
+        try {
+          const ev = JSON.parse(e.data);
+          seq.current = Math.max(seq.current, ev.seq);
+          setLastSync(new Date());
+          invalidate();
+        } catch {}
+      });
+      // Резервная периодическая синхронизация
+      poll = setInterval(async () => {
+        try {
+          const r = await get<{ events: unknown[]; lastSeq: number }>(`/sync/changes?since=${seq.current}`);
+          seq.current = r.data.lastSeq;
+          setLastSync(new Date());
+          if (r.data.events.length) invalidate();
+        } catch {}
+      }, 60000);
+    };
+    const stop = () => {
+      es?.removeAllEventListeners();
+      es?.close();
+      clearInterval(poll);
+    };
+    start();
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') {
+        start();
+        onReconnect();
+      } else stop();
+    });
+    return () => {
+      stop();
+      sub.remove();
+    };
+  }, [user, invalidate, onReconnect]);
+
+  const isDark = settings.theme === 'dark' || (settings.theme === 'system' && scheme === 'dark');
+  const value = useMemo<AppCtx>(
+    () => ({
+      ready, user, settings, setSettings,
+      t: (k) => dictionaries[settings.lang][k] ?? dictionaries.ru[k],
+      c: isDark ? dark : light,
+      isDark,
+      s: settings.textScale * (settings.simple ? 1.2 : 1),
+      login, logout, net, lastSync, pending, revision, invalidate,
+      syncMessage, clearSyncMessage: () => setSyncMessage(null),
+    }),
+    [ready, user, settings, setSettings, isDark, login, logout, net, lastSync, pending, revision, invalidate, syncMessage],
+  );
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+/** Загрузка данных: обновляется после событий синхронизации; при офлайне — из зашифрованного кэша */
+export function useApi<T>(path: string | null, cacheKey?: string) {
+  const { revision } = useApp();
+  const [state, setState] = useState<{ data?: T; loading: boolean; error?: string; fromCache?: boolean; at?: number }>({ loading: true });
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!path) return;
+    let alive = true;
+    setState((s) => ({ ...s, loading: true }));
+    get<T>(path, cacheKey)
+      .then((r) => alive && setState({ data: r.data, loading: false, fromCache: r.fromCache, at: r.at }))
+      .catch((e: Error) => alive && setState((s) => ({ ...s, loading: false, error: e.message })));
+    return () => {
+      alive = false;
+    };
+  }, [path, cacheKey, revision, tick]);
+  return { ...state, refetch: () => setTick((x) => x + 1) };
+}

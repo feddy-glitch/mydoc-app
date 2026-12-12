@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.next/
+.expo/
+web-build/
+*.tsbuildinfo
+.env
+.env.local
+!.env.example
+apps/api/src/generated/
+*.log
+.DS_Store
