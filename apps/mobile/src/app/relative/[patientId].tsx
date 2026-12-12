@@ -16,13 +16,13 @@ export default function RelativePatient() {
       {p.includes('book') ? <BigButton icon="add-circle-outline" title={t('bookFor')} onPress={() => router.push({ pathname: '/book', params: { patientId, patientName: name } })} /> : null}
       {p.includes('view_appointments') ? (
         <>
-          <H2>{t('myAppointments')}</H2>
+          <H2>{t('theirAppointments')}</H2>
           {appts.loading && !appts.data ? <Loading /> : appts.data?.filter(isUpcoming).length ? appts.data.filter(isUpcoming).map((a) => <AppointmentCard key={a.id} a={a} />) : <Empty text={t('noUpcoming')} />}
         </>
       ) : null}
       {p.includes('view_shared_documents') ? (
         <>
-          <H2>{t('documents')}</H2>
+          <H2>{t('theirDocuments')}</H2>
           {docs.data?.length ? docs.data.map((d) => <Row key={d.id} icon="document-text-outline" title={d.title} subtitle={fmtDate(d.date, settings.lang)} onPress={() => router.push({ pathname: '/document/[id]', params: { id: d.id } })} />) : <Empty text="—" />}
         </>
       ) : null}

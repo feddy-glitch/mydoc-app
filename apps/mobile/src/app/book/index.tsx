@@ -125,9 +125,9 @@ export default function Book() {
                 <Txt muted>{data.branch?.address}</Txt>
                 <Txt muted>{t('price')}: {data.doctor?.price?.toLocaleString('ru-RU')} ₸</Txt>
               </Card>
-              <Field label={t('reason')} value={d.reason ?? ''} onChangeText={(reason) => go({ reason }, 6)} multiline />
               {err ? <Txt color={c.danger} weight="700" style={{ marginBottom: 8 }}>{err}</Txt> : null}
-              <Btn title={t('confirm')} icon="checkmark-circle-outline" onPress={() => setAsk(true)} loading={busy} />
+              <Btn title={t('confirm')} icon="checkmark-circle-outline" onPress={() => setAsk(true)} loading={busy} style={{ marginBottom: 12 }} />
+              <Field label={t('reason')} value={d.reason ?? ''} onChangeText={(reason) => go({ reason }, 6)} multiline />
             </>
           )}
         </>

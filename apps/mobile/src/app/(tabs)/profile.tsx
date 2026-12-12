@@ -11,9 +11,9 @@ export default function Profile() {
   return (
     <Screen title={t('tabProfile')}>
       <Txt size={22} weight="800">{user?.fullName}</Txt>
-      {p ? <Txt muted>ИИН {p.iin} · {p.phone}{p.bloodType ? ` · ${p.bloodType}` : ''}</Txt> : null}
-      {p?.allergies?.length ? <Txt weight="700" style={{ marginTop: 6 }}>⚠ Аллергия: {p.allergies.join(', ')}</Txt> : null}
-      <Txt style={{ marginBottom: 16 }} muted>{profile.data?.attachedClinic ? `Прикрепление: ${profile.data.attachedClinic.name}` : ''}</Txt>
+      {p ? <Txt muted>{t('iin')} {p.iin} · {p.phone}{p.bloodType ? ` · ${p.bloodType}` : ''}</Txt> : null}
+      {p?.allergies?.length ? <Txt weight="700" style={{ marginTop: 6 }}>⚠ {t('allergy')}: {p.allergies.join(', ')}</Txt> : null}
+      <Txt style={{ marginBottom: 16 }} muted>{profile.data?.attachedClinic ? `${t('attachment')}: ${profile.data.attachedClinic.name}` : ''}</Txt>
       <Row icon="settings-outline" title={t('settings')} subtitle={`${t('simpleMode')}, ${t('language')}, ${t('theme')}`} onPress={() => router.push('/settings')} />
       <Row icon="people-outline" title={t('relatives')} onPress={() => router.push('/relatives')} />
       <Row icon="notifications-outline" title={t('notifications')} onPress={() => router.push('/notifications')} />

@@ -26,6 +26,9 @@ export class ApiError extends Error {
 }
 
 let unauthorized: (() => void) | null = null;
+let reach: ((ok: boolean) => void) | null = null;
+/** Доступен ли сервер (интернет может быть, а сервер — нет) */
+export const onReachability = (fn: (ok: boolean) => void) => (reach = fn);
 export const onUnauthorized = (fn: () => void) => (unauthorized = fn);
 
 async function raw<T>(path: string, method = 'GET', body?: unknown, idemKey?: string): Promise<T> {
@@ -39,10 +42,12 @@ async function raw<T>(path: string, method = 'GET', body?: unknown, idemKey?: st
   try {
     res = await fetch(`${API_URL}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: ctrl.signal });
   } catch {
+    reach?.(false);
     throw new ApiError(0, 'Нет соединения с сервером', true);
   } finally {
     clearTimeout(timer);
   }
+  reach?.(true);
   const text = await res.text();
   const json = text ? JSON.parse(text) : null;
   if (!res.ok) {

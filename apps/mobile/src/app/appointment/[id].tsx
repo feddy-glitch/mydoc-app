@@ -11,7 +11,7 @@ import { openRoute } from '../../lib/maps';
 
 export default function AppointmentDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { t, c, settings, invalidate } = useApp();
+  const { t, c, settings, invalidate, pending } = useApp();
   const q = useApi<any>(`/appointments/${id}`, `appt.${id}`);
   const [askCancel, setAskCancel] = useState(false);
   const [resched, setResched] = useState(false);
@@ -24,7 +24,7 @@ export default function AppointmentDetail() {
     setErr(null);
     try {
       const r = await mutate(path, body, title);
-      setMsg(r.queued ? t('bookingQueuedText') : null);
+      setMsg(r.queued ? t('actionQueuedText') : null);
       invalidate();
       return !r.queued;
     } catch (e) {
@@ -36,12 +36,16 @@ export default function AppointmentDetail() {
   if (q.loading && !a) return <Screen title={t('appointment')}><Loading /></Screen>;
   if (!a) return <Screen title={t('appointment')}><ErrorView error={q.error ?? '—'} onRetry={q.refetch} /></Screen>;
   const st = APPT_LABEL[a.status];
-  const active = ['CONFIRMED', 'PENDING_CONFIRMATION'].includes(a.status) && new Date(a.start).getTime() > Date.now();
+  const queuedOps = pending.filter((o) => o.path.startsWith(`/appointments/${a.id}/`));
+  const active = !queuedOps.length && ['CONFIRMED', 'PENDING_CONFIRMATION'].includes(a.status) && new Date(a.start).getTime() > Date.now();
 
   return (
     <Screen title={t('appointment')}>
       <Card>
         <Badge label={st[settings.lang]} tone={st.tone} icon={st.icon} />
+        {queuedOps.map((o) => (
+          <View key={o.id} style={{ marginTop: 6 }}><Badge label={`${t('pendingAction')}: ${o.title}`} tone="warning" icon="sync-outline" /></View>
+        ))}
         <Txt size={22} weight="800" style={{ marginTop: 8 }}>{fmtDay(a.start, settings.lang)}</Txt>
         <Txt size={30} weight="800" color={c.primary}>{fmtTime(a.start, settings.lang)}</Txt>
         <Txt size={18} weight="700" style={{ marginTop: 6 }}>{a.doctor.specialty.name}</Txt>
@@ -49,6 +53,7 @@ export default function AppointmentDetail() {
         <Txt muted>{a.branch.clinic.name} · {a.branch.name}</Txt>
         <Txt muted>{a.branch.address}</Txt>
       </Card>
+      {msg && queuedOps.length ? <Card style={{ backgroundColor: c.warningSoft }}><Txt weight="700" color={c.warning}>{msg}</Txt></Card> : null}
 
       {a.queue ? (
         <Card style={{ borderColor: c.primary, borderWidth: 2 }}>
@@ -90,7 +95,6 @@ export default function AppointmentDetail() {
           ) : null}
         </Card>
       ) : null}
-      {msg ? <Card style={{ backgroundColor: c.warningSoft }}><Txt weight="700" color={c.warning}>{msg}</Txt></Card> : null}
       {err ? <ErrorView error={err} /> : null}
       {a.status === 'COMPLETED' ? <Btn title={t('tabRecords')} variant="outline" style={{ marginTop: 10 }} onPress={() => router.push({ pathname: '/(tabs)/records', params: { tab: 'visits' } })} /> : null}
 

@@ -26,7 +26,7 @@ export default function Settings() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {([[1, t('textNormal')], [1.2, t('textLarge')], [1.4, t('textXL')]] as const).map(([v, l]) => <Chip key={v} label={l} active={settings.textScale === v} onPress={() => setSettings({ textScale: v })} />)}
         </View>
-        <Txt muted size={13} style={{ marginTop: 8 }}>Системное увеличение шрифта телефона тоже учитывается.</Txt>
+        <Txt muted size={13} style={{ marginTop: 8 }}>{t('fontHint')}</Txt>
       </Card>
       <Card>
         <Txt weight="800" style={{ marginBottom: 8 }}>{t('theme')}</Txt>
@@ -35,8 +35,8 @@ export default function Settings() {
         </View>
       </Card>
       <Card>
-        <Txt weight="800">О приложении</Txt>
-        <Txt muted size={14}>MyDoc · прототип для MedTech Hackathon. {t('demoModeNote')}</Txt>
+        <Txt weight="800">{t('aboutApp')}</Txt>
+        <Txt muted size={14}>{t('aboutText')} {t('demoModeNote')}</Txt>
         <Txt muted size={13}>API: {API_URL}</Txt>
       </Card>
     </Screen>

@@ -1,16 +1,22 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import type { ComponentProps, ReactNode } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+import { useState, type ComponentProps, type ReactNode } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { useApp } from '../lib/app';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
 /** Текст с учётом размера шрифта приложения. Системное увеличение шрифта тоже работает (allowFontScaling). */
-export function Txt({ children, size = 16, weight = '400', color, style, numberOfLines, muted }: { children: ReactNode; size?: number; weight?: TextStyle['fontWeight']; color?: string; style?: StyleProp<TextStyle>; numberOfLines?: number; muted?: boolean }) {
+export function Txt({ children, size = 16, weight = '400', color, style, numberOfLines, muted, fit }: { children: ReactNode; size?: number; weight?: TextStyle['fontWeight']; color?: string; style?: StyleProp<TextStyle>; numberOfLines?: number; muted?: boolean; /** уменьшить шрифт, чтобы длинное слово не рвалось посередине */ fit?: boolean }) {
   const { c, s } = useApp();
+  const { fontScale } = useWindowDimensions();
+  const [width, setWidth] = useState(0);
+  // adjustsFontSizeToFit на Android рвёт слова, поэтому размер считаем по самому длинному слову.
+  // shortcut: 0.68 — средняя ширина жирной буквы в долях кегля, при смене шрифта подобрать заново
+  const longest = fit && typeof children === 'string' ? Math.max(...children.split(/\s+/).map((w) => w.length)) : 0;
+  const fontSize = longest && width ? Math.min(size * s, width / (longest * 0.68 * Math.min(fontScale, 2))) : size * s;
   return (
-    <Text numberOfLines={numberOfLines} maxFontSizeMultiplier={2} style={[{ fontSize: size * s, fontWeight: weight, color: color ?? (muted ? c.muted : c.text), lineHeight: size * s * 1.35 }, style]}>
+    <Text numberOfLines={numberOfLines} onLayout={fit ? (e) => setWidth(e.nativeEvent.layout.width) : undefined} maxFontSizeMultiplier={2} style={[{ fontSize, fontWeight: weight, color: color ?? (muted ? c.muted : c.text), lineHeight: fontSize * 1.35 }, fit && { alignSelf: 'stretch' }, style]}>
       {children}
     </Text>
   );
@@ -41,10 +47,10 @@ export function Screen({ children, scroll = true, title, back = true }: { childr
     </View>
   ) : null;
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <NetworkBar />
       {scroll ? (
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 96 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
           {header}
           {children}
         </ScrollView>
@@ -54,7 +60,7 @@ export function Screen({ children, scroll = true, title, back = true }: { childr
           {children}
         </View>
       )}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -62,18 +68,19 @@ export function Screen({ children, scroll = true, title, back = true }: { childr
 export function NetworkBar() {
   const { c, t, net, pending, lastSync, syncMessage, clearSyncMessage } = useApp();
   const time = lastSync ? lastSync.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '—';
-  const showBar = net === 'offline' || pending.length > 0;
+  const showBar = net !== 'online' || pending.length > 0;
+  const bad = net !== 'online';
   return (
     <>
       {showBar ? (
         <View
           accessibilityLiveRegion="polite"
           accessibilityRole="alert"
-          style={{ backgroundColor: net === 'offline' ? c.dangerSoft : c.warningSoft, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8 }}
+          style={{ backgroundColor: bad ? c.dangerSoft : c.warningSoft, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8 }}
         >
-          <Ionicons name={net === 'offline' ? 'cloud-offline-outline' : 'sync-outline'} size={20} color={net === 'offline' ? c.danger : c.warning} />
-          <Txt size={14} weight="700" color={net === 'offline' ? c.danger : c.warning} style={{ flex: 1 }}>
-            {net === 'offline' ? t('offline') : t('online')}
+          <Ionicons name={bad ? 'cloud-offline-outline' : 'sync-outline'} size={20} color={bad ? c.danger : c.warning} />
+          <Txt size={14} weight="700" color={bad ? c.danger : c.warning} style={{ flex: 1 }}>
+            {net === 'offline' ? t('offline') : net === 'noserver' ? t('noServer') : t('online')}
             {pending.length ? ` · ${t('pendingSync')}: ${pending.length}` : ''} · {t('lastSync')} {time}
           </Txt>
         </View>
@@ -152,15 +159,15 @@ export function BigButton({ title, icon, onPress, subtitle }: { title: string; i
         marginBottom: 12,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 16,
+        gap: 12,
         opacity: pressed ? 0.85 : 1,
       })}
     >
-      <View style={{ width: 56 * s, height: 56 * s, borderRadius: 28 * s, backgroundColor: c.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-        <Ionicons name={icon} size={30 * s} color={c.primary} />
+      <View style={{ width: Math.min(56 * s, 64), height: Math.min(56 * s, 64), borderRadius: 32, backgroundColor: c.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name={icon} size={Math.min(30 * s, 36)} color={c.primary} />
       </View>
       <View style={{ flex: 1 }}>
-        <Txt size={21} weight="800">{title}</Txt>
+        <Txt size={21} weight="800" fit>{title}</Txt>
         {subtitle ? <Txt size={15} muted>{subtitle}</Txt> : null}
       </View>
       <Ionicons name="chevron-forward" size={26} color={c.primary} />
@@ -208,7 +215,7 @@ export function Chip({ label, active, onPress }: { label: string; active?: boole
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: !!active }}
-      style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 22, borderWidth: 2, borderColor: active ? c.primary : c.border, backgroundColor: active ? c.primary : c.card }}
+      style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 22, borderWidth: 2, borderColor: active ? c.primary : c.border, backgroundColor: active ? c.primary : c.card }}
     >
       <Txt size={15} weight="600" color={active ? c.onPrimary : c.text}>{label}</Txt>
     </Pressable>
@@ -240,7 +247,7 @@ export function Segmented<T extends string>({ value, onChange, options }: { valu
           onPress={() => onChange(o.value)}
           accessibilityRole="tab"
           accessibilityState={{ selected: value === o.value }}
-          style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 12, backgroundColor: value === o.value ? c.primary : c.card, borderWidth: 1, borderColor: value === o.value ? c.primary : c.border }}
+          style={{ minHeight: 48, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 12, backgroundColor: value === o.value ? c.primary : c.card, borderWidth: 1, borderColor: value === o.value ? c.primary : c.border }}
         >
           <Txt size={15} weight="700" color={value === o.value ? c.onPrimary : c.text}>{o.label}</Txt>
         </Pressable>

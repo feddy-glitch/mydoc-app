@@ -21,7 +21,7 @@ export default function RelativeHome() {
         <Txt weight="800" style={{ marginBottom: 8 }}>{t('acceptInvite')}</Txt>
         <Field label={t('inviteCode')} value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} />
         {err ? <ErrorView error={err} /> : null}
-        <Btn title={t('confirm')} disabled={code.length !== 6} onPress={async () => { setErr(null); try { await send('/delegations/accept', { inviteCode: code }); setCode(''); invalidate(); } catch (e) { setErr((e as Error).message); } }} />
+        <Btn title={t('accept')} disabled={code.length !== 6} onPress={async () => { setErr(null); try { await send('/delegations/accept', { inviteCode: code }); setCode(''); invalidate(); } catch (e) { setErr((e as Error).message); } }} />
       </Card>
       <Row icon="settings-outline" title={t('settings')} onPress={() => router.push('/settings')} />
       <Row icon="log-out-outline" tone="danger" title={t('logout')} onPress={() => setAsk(true)} />

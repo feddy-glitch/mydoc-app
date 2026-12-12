@@ -2,7 +2,7 @@
  * Демо-данные MyDoc. Все клиники, врачи и пациенты вымышлены.
  * Даты строятся относительно сегодняшнего дня, чтобы демо всегда было «живым».
  */
-import { daysFromNow, toISODate, toISODateTime } from './date.ts';
+import { daysFromNow, workdaysFromNow, toISODate, toISODateTime } from './date.ts';
 import type {
   Appointment,
   Branch,
@@ -18,7 +18,8 @@ import type {
   Visit,
 } from './types.ts';
 
-const dt = (days: number, h: number, m = 0) => toISODateTime(daysFromNow(days, h, m));
+// Приёмы ставятся только на рабочие дни, чтобы не попадать в выходные филиалов
+const dt = (days: number, h: number, m = 0) => toISODateTime(workdaysFromNow(days, h, m));
 const d = (days: number) => toISODate(daysFromNow(days));
 
 export const clinics: Clinic[] = [

@@ -36,7 +36,11 @@ export default function Home() {
           <BigButton icon="call-outline" title={t('contactClinic')} onPress={() => router.push('/contact')} />
           <BigButton icon="help-buoy-outline" title={t('help')} onPress={() => router.push('/help')} />
         </View>
-        <Btn title={t('settings')} variant="outline" icon="settings-outline" onPress={() => router.push('/settings')} />
+        <View style={{ gap: 10 }}>
+          <Btn title={unread ? `${t('notifications')}: ${unread}` : t('notifications')} variant="outline" icon="notifications-outline" onPress={() => router.push('/notifications')} />
+          <Btn title={t('tabProfile')} variant="outline" icon="person-outline" onPress={() => router.push('/(tabs)/profile')} />
+          <Btn title={t('settings')} variant="outline" icon="settings-outline" onPress={() => router.push('/settings')} />
+        </View>
       </Screen>
     );
   }
@@ -68,7 +72,7 @@ export default function Home() {
         {QUICK.map((q) => (
           <Pressable key={q.label} onPress={q.go} accessibilityRole="button" accessibilityLabel={q.label} style={{ width: '31%', minHeight: 96, backgroundColor: c.card, borderRadius: 16, borderWidth: 1, borderColor: c.border, alignItems: 'center', justifyContent: 'center', padding: 8 }}>
             <Ionicons name={q.icon as any} size={28} color={c.primary} />
-            <Txt size={13} weight="700" style={{ textAlign: 'center', marginTop: 4 }}>{q.label}</Txt>
+            <Txt size={13} weight="700" fit style={{ textAlign: 'center', marginTop: 4 }}>{q.label}</Txt>
           </Pressable>
         ))}
       </View>

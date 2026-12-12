@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState, useColorScheme } from 'react-native';
 import EventSource from 'react-native-sse';
 import { dictionaries, type Lang, type TKey } from '../i18n';
-import { API_URL, flushQueue, get, getQueue, onUnauthorized, send, subscribeQueue, type PendingOp } from './api';
+import { API_URL, flushQueue, get, getQueue, onReachability, onUnauthorized, rawGet, send, subscribeQueue, type PendingOp } from './api';
 import { prefs, secureCache, secureToken } from './secure';
 import { dark, light, type Colors } from './theme';
 
@@ -35,7 +35,7 @@ interface AppCtx {
   login: (phone: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   // Синхронизация
-  net: 'online' | 'offline';
+  net: 'online' | 'offline' | 'noserver';
   lastSync: Date | null;
   pending: PendingOp[];
   revision: number;
@@ -52,7 +52,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [settings, setSettingsState] = useState<Settings>(DEFAULT_SETTINGS);
-  const [net, setNet] = useState<'online' | 'offline'>('online');
+  const [net, setNet] = useState<'online' | 'offline' | 'noserver'>('online');
   const [lastSync, setLastSync] = useState<Date | null>(null);
   const [pending, setPending] = useState<PendingOp[]>([]);
   const [revision, setRevision] = useState(0);
@@ -117,10 +117,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const online = s.isConnected !== false && s.isInternetReachable !== false;
       setNet((prev) => {
         if (online && prev === 'offline') onReconnect();
-        return online ? 'online' : 'offline';
+        if (!online) return 'offline';
+        return prev === 'offline' ? 'online' : prev;
       });
     });
   }, [onReconnect]);
+
+  // Интернет есть, но сервер не отвечает — показываем это честно, а не «В сети»
+  useEffect(() => {
+    onReachability((ok) =>
+      setNet((prev) => {
+        if (prev === 'offline') return prev;
+        if (ok && prev === 'noserver') setTimeout(() => onReconnect().catch(() => undefined), 0);
+        return ok ? 'online' : 'noserver';
+      }),
+    );
+  }, [onReconnect]);
+  useEffect(() => {
+    if (net !== 'noserver') return;
+    const timer = setInterval(() => rawGet('/health').catch(() => undefined), 10000);
+    return () => clearInterval(timer);
+  }, [net]);
 
   // Автоматическая повторная попытка отправки, пока в очереди что-то есть
   useEffect(() => {
