@@ -33,7 +33,7 @@
 
 **iOS.** Приложение собирается под iOS для Expo Go 58 (SDK 58). На физическом iPhone командой не проверялось.
 
-Что сделано и чего нет по каждому пункту ТЗ: [docs/requirements-checklist.md](docs/requirements-checklist.md). Сценарий показа: [docs/demo-script.md](docs/demo-script.md).
+Что сделано и чего нет по каждому пункту ТЗ: [docs/requirements-checklist.md](docs/requirements-checklist.md). Сценарий показа: [docs/demo-script.md](docs/demo-script.md). Как запустить в клинике: [docs/pilot.md](docs/pilot.md).
 
 ## Состав
 
@@ -126,7 +126,7 @@ EXPO_PUBLIC_API_URL=http://<IP-компьютера>:4000/api/v1 npm run mobile
 docker compose up --build
 ```
 
-Контейнер API при старте применяет миграции и **пересоздаёт демо-данные**. Docker-файлы подготовлены, но в среде, где собирался прототип, Docker не запускался — при проблемах используйте вариант A.
+Контейнер API при старте применяет миграции и **пересоздаёт демо-данные**. Чтобы данные сохранялись, задайте `SEED_DEMO=false`. Docker-файлы подготовлены, но в среде, где собирался прототип, Docker не запускался — при проблемах используйте вариант A.
 
 ## Демо-учётные записи (пароль `demo1234`)
 

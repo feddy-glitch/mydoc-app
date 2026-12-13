@@ -18,7 +18,11 @@ services:
     build: ./apps/api
     environment:
       DATABASE_URL: postgresql://mydoc:mydoc@db:5432/mydoc?schema=public
-      JWT_SECRET: dev-only-secret-change-me
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me}
+      # true — при каждом запуске база стирается и заполняется демо-данными
+      SEED_DEMO: ${SEED_DEMO:-true}
+      MYDOC_API_TOKEN: ${MYDOC_API_TOKEN:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
       MYDOC_MODE: demo
       MOCK_FAILURE_RATE: "0.2"
       PORT: "4000"
