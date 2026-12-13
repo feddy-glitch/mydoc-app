@@ -4,11 +4,14 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import type { AuthUser } from '../auth/auth.types.ts';
 import { CurrentUser, Roles } from '../auth/decorators.ts';
+import { FollowsService, ruleLog, ruleText } from '../catalog/follows.service.ts';
 import { AuditService } from '../common/audit.service.ts';
 import { PrismaService } from '../common/prisma.service.ts';
+import { addDays, dayStartUtc } from '../common/time.ts';
 import { ApiZodBody, ZBody } from '../common/zod.ts';
 import { EventsService } from '../events/events.service.ts';
 import { MockMyDocConnector } from '../integration/mock-mydoc.connector.ts';
+import { AppointmentStatus, type Prisma } from '../generated/prisma/client.ts';
 import { MYDOC_CONNECTOR, type MyDocConnector } from '../integration/mydoc-connector.ts';
 import { SyncWorker } from '../integration/sync.worker.ts';
 
@@ -45,6 +48,7 @@ export class AdminController {
     private audit: AuditService,
     private events: EventsService,
     private worker: SyncWorker,
+    private follows: FollowsService,
     @Inject(MYDOC_CONNECTOR) private connector: MyDocConnector,
   ) {}
 
@@ -54,12 +58,22 @@ export class AdminController {
   private assertClinic(u: AuthUser, clinicId: string) {
     if (u.clinicId && u.clinicId !== clinicId) throw new ForbiddenException('Клиника вне ваших полномочий');
   }
+  private async assertBranch(u: AuthUser, branchId: string) {
+    this.assertClinic(u, (await this.prisma.branch.findUniqueOrThrow({ where: { id: branchId } })).clinicId);
+  }
+  /** Период по местным датам YYYY-MM-DD, обе границы включительно */
+  private period(from?: string, to?: string) {
+    const ok = /^\d{4}-\d{2}-\d{2}$/;
+    if ((from && !ok.test(from)) || (to && !ok.test(to))) throw new BadRequestException('Дата в формате ГГГГ-ММ-ДД');
+    return { ...(from ? { gte: dayStartUtc(from) } : {}), ...(to ? { lt: dayStartUtc(addDays(to, 1)) } : {}) };
+  }
 
   @Get('overview')
   async overview(@CurrentUser() u: AuthUser) {
     const clinicFilter = u.clinicId ? { branch: { clinicId: u.clinicId } } : {};
     const since = new Date(Date.now() - 24 * 3600e3);
-    const [clinics, branches, doctors, apptsToday, failed, pending, audit24] = await Promise.all([
+    const month = { ...clinicFilter, start: { gte: new Date(Date.now() - 30 * 24 * 3600e3), lt: new Date() } };
+    const [clinics, branches, doctors, apptsToday, failed, pending, audit24, byStatus, bySource] = await Promise.all([
       this.prisma.clinic.count({ where: u.clinicId ? { id: u.clinicId } : {} }),
       this.prisma.branch.count({ where: this.scope(u) }),
       this.prisma.doctor.count({ where: { isActive: true, ...(u.clinicId ? { branches: { some: { branch: { clinicId: u.clinicId } } } } : {}) } }),
@@ -67,8 +81,13 @@ export class AdminController {
       this.prisma.integrationEvent.count({ where: { status: 'FAILED' } }),
       this.prisma.integrationEvent.count({ where: { status: { in: ['PENDING', 'SENT'] } } }),
       this.prisma.auditLog.count({ where: { createdAt: { gte: since } } }),
+      this.prisma.appointment.groupBy({ by: ['status'], where: month, _count: true }),
+      this.prisma.appointment.groupBy({ by: ['source'], where: month, _count: true }),
     ]);
-    return { clinics, branches, doctors, apptsToday, sync: { failed, pending }, audit24 };
+    return {
+      clinics, branches, doctors, apptsToday, sync: { failed, pending }, audit24,
+      last30: { byStatus: Object.fromEntries(byStatus.map((x) => [x.status, x._count])), bySource: Object.fromEntries(bySource.map((x) => [x.source ?? 'unknown', x._count])) },
+    };
   }
 
   // ---------- Клиники и филиалы ----------
@@ -179,9 +198,9 @@ export class AdminController {
 
   // ---------- Расписания ----------
   @Get('schedule-rules')
-  rules(@Query('doctorId') doctorId?: string, @Query('branchId') branchId?: string) {
+  rules(@CurrentUser() u: AuthUser, @Query('doctorId') doctorId?: string, @Query('branchId') branchId?: string) {
     return this.prisma.scheduleRule.findMany({
-      where: { ...(doctorId ? { doctorId } : {}), ...(branchId ? { branchId } : {}) },
+      where: { ...(u.clinicId ? { branch: { clinicId: u.clinicId } } : {}), ...(doctorId ? { doctorId } : {}), ...(branchId ? { branchId } : {}) },
       include: { room: true, branch: { select: { name: true } }, doctor: { select: { fullName: true } } },
       orderBy: [{ doctorId: 'asc' }, { weekday: 'asc' }, { startMinute: 'asc' }],
     });
@@ -191,10 +210,12 @@ export class AdminController {
   @ApiZodBody(RuleSchema)
   async createRule(@CurrentUser() u: AuthUser, @ZBody(RuleSchema) b: z.infer<typeof RuleSchema>) {
     if (b.endMinute <= b.startMinute) throw new BadRequestException('Окончание раньше начала');
+    await this.assertBranch(u, b.branchId);
     const { version, ...data } = b;
     const r = await this.prisma.scheduleRule.create({ data });
-    await this.audit.log(u, 'admin.schedule.create', { entity: 'ScheduleRule', entityId: r.id });
+    await this.audit.log(u, 'admin.schedule.create', { entity: 'ScheduleRule', entityId: r.id, meta: ruleLog(null, r) });
     this.events.emit('slots.changed', { doctorId: b.doctorId }, { all: true });
+    await this.follows.ruleChanged(null, r);
     return r;
   }
 
@@ -202,36 +223,96 @@ export class AdminController {
   @ApiZodBody(RuleSchema.partial())
   async updateRule(@CurrentUser() u: AuthUser, @Param('id') id: string, @ZBody(RuleSchema.partial()) b: Partial<z.infer<typeof RuleSchema>>) {
     const cur = await this.prisma.scheduleRule.findUniqueOrThrow({ where: { id } });
+    await this.assertBranch(u, cur.branchId);
+    if (b.branchId) await this.assertBranch(u, b.branchId);
+    if ((b.endMinute ?? cur.endMinute) <= (b.startMinute ?? cur.startMinute)) throw new BadRequestException('Окончание раньше начала');
     const { version, ...data } = b;
     if (version !== undefined && version !== cur.version) throw new ConflictException({ message: 'Расписание изменено другим пользователем', current: cur });
     const r = await this.prisma.scheduleRule.update({ where: { id }, data: { ...data, version: { increment: 1 } } });
-    await this.audit.log(u, 'admin.schedule.update', { entity: 'ScheduleRule', entityId: id });
+    await this.audit.log(u, 'admin.schedule.update', { entity: 'ScheduleRule', entityId: id, meta: ruleLog(cur, r) });
     this.events.emit('slots.changed', { doctorId: cur.doctorId }, { all: true });
+    await this.follows.ruleChanged(cur, r);
     return r;
   }
 
   @Delete('schedule-rules/:id')
   async deleteRule(@CurrentUser() u: AuthUser, @Param('id') id: string) {
-    const cur = await this.prisma.scheduleRule.delete({ where: { id } });
-    await this.audit.log(u, 'admin.schedule.delete', { entity: 'ScheduleRule', entityId: id });
+    const cur = await this.prisma.scheduleRule.findUniqueOrThrow({ where: { id } });
+    await this.assertBranch(u, cur.branchId);
+    await this.prisma.scheduleRule.delete({ where: { id } });
+    await this.audit.log(u, 'admin.schedule.delete', { entity: 'ScheduleRule', entityId: id, meta: ruleLog(cur, null) });
     this.events.emit('slots.changed', { doctorId: cur.doctorId }, { all: true });
+    await this.follows.ruleChanged(cur, null);
     return { ok: true };
+  }
+
+  @Get('schedule-changes')
+  @ApiOperation({ summary: 'Журнал изменений графика: кто, когда, было и стало' })
+  async scheduleChanges(@CurrentUser() u: AuthUser, @Query('doctorId') doctorId?: string) {
+    const own = await this.prisma.branch.findMany({ where: this.scope(u), select: { id: true, name: true } });
+    const rows = await this.prisma.auditLog.findMany({
+      where: {
+        entity: 'ScheduleRule',
+        AND: [
+          ...(doctorId ? [{ meta: { path: ['doctorId'], equals: doctorId } }] : []),
+          ...(u.clinicId ? [{ OR: own.map((b) => ({ meta: { path: ['branchId'], equals: b.id } })) }] : []),
+        ],
+      },
+      include: { actor: { select: { fullName: true, role: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+    const logs = rows.flatMap((r) => (r.meta ? [{ ...r, meta: r.meta as unknown as ReturnType<typeof ruleLog> }] : []));
+    const doctors = await this.prisma.doctor.findMany({ where: { id: { in: logs.map((l) => l.meta.doctorId) } }, select: { id: true, fullName: true } });
+    const text = (r: ReturnType<typeof ruleLog>['before']) => (r ? `${ruleText(r)}${r.isActive ? '' : ' (закрыто)'}, ${own.find((b) => b.id === r.branchId)?.name ?? r.branchId}` : null);
+    return logs.map((l) => ({
+      id: l.id, at: l.createdAt, actor: l.actor, doctor: doctors.find((d) => d.id === l.meta.doctorId)?.fullName ?? l.meta.doctorId,
+      before: text(l.meta.before), after: text(l.meta.after),
+    }));
+  }
+
+  // ---------- Активность врачей: только счётчики, без содержания протоколов ----------
+  @Get('doctor-activity')
+  @ApiOperation({ summary: 'Приёмы, неявки, отмены и протоколы по врачам за период (from/to — YYYY-MM-DD включительно)' })
+  async doctorActivity(@CurrentUser() u: AuthUser, @Query('from') from?: string, @Query('to') to?: string) {
+    const range = this.period(from, to);
+    const branches = (await this.prisma.branch.findMany({ where: this.scope(u), select: { id: true } })).map((b) => b.id);
+    const [doctors, appts, visits] = await Promise.all([
+      this.doctors(u),
+      this.prisma.appointment.groupBy({ by: ['doctorId', 'status'], where: { start: range, branchId: { in: branches } }, _count: true }),
+      this.prisma.visit.groupBy({ by: ['doctorId', 'status'], where: { date: range, branchId: { in: branches } }, _count: true }),
+    ]);
+    return doctors.map((d) => {
+      const a = (s: string) => appts.find((x) => x.doctorId === d.id && x.status === s)?._count ?? 0;
+      const v = (s: string) => visits.find((x) => x.doctorId === d.id && x.status === s)?._count ?? 0;
+      return {
+        id: d.id, fullName: d.fullName, specialty: d.specialty.name, total: appts.filter((x) => x.doctorId === d.id).reduce((n, x) => n + x._count, 0),
+        completed: a('COMPLETED'), noShow: a('NO_SHOW'), cancelled: a('CANCELLED'), signed: v('SIGNED') + v('AMENDED'), drafts: v('DRAFT'),
+      };
+    });
   }
 
   // ---------- Записи (без клинических данных) ----------
   @Get('appointments')
-  appointments(@CurrentUser() u: AuthUser, @Query('from') from: string, @Query('to') to: string, @Query('branchId') branchId?: string) {
+  appointments(
+    @CurrentUser() u: AuthUser, @Query('from') from: string, @Query('to') to: string, @Query('branchId') branchId?: string,
+    @Query('clinicId') clinicId?: string, @Query('doctorId') doctorId?: string, @Query('status') status?: string, @Query('source') source?: string,
+  ) {
+    if (status && !Object.hasOwn(AppointmentStatus, status)) throw new BadRequestException('Неизвестный статус');
     return this.prisma.appointment.findMany({
       where: {
         start: { gte: new Date(from), lt: new Date(to) },
         ...(branchId ? { branchId } : {}),
-        ...(u.clinicId ? { branch: { clinicId: u.clinicId } } : {}),
+        ...(doctorId ? { doctorId } : {}),
+        ...(status ? { status: status as AppointmentStatus } : {}),
+        ...(source ? { source } : {}),
+        ...(u.clinicId ?? clinicId ? { branch: { clinicId: u.clinicId ?? clinicId } } : {}),
       },
       select: {
-        id: true, start: true, end: true, status: true, syncStatus: true, queueNumber: true, version: true,
+        id: true, start: true, end: true, status: true, syncStatus: true, queueNumber: true, version: true, source: true, createdAt: true,
         patient: { select: { fullName: true } }, // без диагнозов и причин обращения
         doctor: { select: { fullName: true, specialty: { select: { name: true } } } },
-        branch: { select: { name: true } },
+        branch: { select: { name: true, clinic: { select: { name: true } } } },
       },
       orderBy: { start: 'asc' },
       take: 500,
@@ -272,9 +353,26 @@ export class AdminController {
   // ---------- Журнал и синхронизация ----------
   @Get('audit')
   @ApiOperation({ summary: 'Журнал системных событий и доступа к медкартам' })
-  auditLog(@Query('action') action?: string, @Query('result') result?: string, @Query('take') take = '100') {
+  async auditLog(
+    @CurrentUser() u: AuthUser, @Query('action') action?: string, @Query('result') result?: string, @Query('take') take = '100',
+    @Query('user') user?: string, @Query('patient') patient?: string, @Query('from') from?: string, @Query('to') to?: string,
+  ) {
+    // Администратор клиники видит действия только своих сотрудников
+    const actor: Prisma.UserWhereInput = {
+      ...(user ? { fullName: { contains: user, mode: 'insensitive' } } : {}),
+      ...(u.clinicId ? { OR: [{ clinicId: u.clinicId }, { doctor: { branches: { some: { branch: { clinicId: u.clinicId } } } } }] } : {}),
+    };
+    const patients = patient
+      ? await this.prisma.patient.findMany({ where: { OR: [{ id: patient }, { fullName: { contains: patient, mode: 'insensitive' } }] }, select: { id: true } })
+      : null;
     return this.prisma.auditLog.findMany({
-      where: { ...(action ? { action: { contains: action } } : {}), ...(result ? { result } : {}) },
+      where: {
+        ...(action ? { action: { contains: action } } : {}),
+        ...(result ? { result } : {}),
+        ...(from || to ? { createdAt: this.period(from, to) } : {}),
+        ...(patients ? { patientId: { in: patients.map((p) => p.id) } } : {}),
+        ...(user || u.clinicId ? { actor } : {}),
+      },
       include: { actor: { select: { fullName: true, role: true } } },
       orderBy: { createdAt: 'desc' },
       take: Math.min(Number(take) || 100, 500),

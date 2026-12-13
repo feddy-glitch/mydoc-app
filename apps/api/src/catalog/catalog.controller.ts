@@ -14,7 +14,7 @@ export class CatalogController {
 
   @Get('cities')
   async cities() {
-    const rows = await this.prisma.clinic.findMany({ select: { city: true }, distinct: ['city'] });
+    const rows = await this.prisma.clinic.findMany({ select: { city: true }, distinct: ['city'], orderBy: { city: 'asc' } });
     return rows.map((r) => r.city);
   }
 
@@ -26,6 +26,12 @@ export class CatalogController {
       include: { branches: { select: { id: true, name: true, address: true, phone: true, workHours: true, lat: true, lng: true, version: true } } },
       orderBy: { name: 'asc' },
     });
+  }
+
+  @Get('facilities')
+  @ApiOperation({ summary: 'Справочник настоящих медучреждений города: адрес, телефон, маршрут. Онлайн-запись не подключена' })
+  facilities(@Query('city') city?: string) {
+    return this.prisma.facility.findMany({ where: city ? { city } : {}, orderBy: { name: 'asc' } });
   }
 
   @Get('branches/:id')
@@ -64,6 +70,16 @@ export class CatalogController {
     const d = await this.prisma.doctor.findUnique({ where: { id }, include: { specialty: true, branches: { include: { branch: { include: { clinic: true } } } } } });
     if (!d) throw new NotFoundException();
     return d;
+  }
+
+  @Get('doctors/:id/schedule')
+  @ApiOperation({ summary: 'Недельный график врача: день (1 = Пн), часы, филиал, кабинет' })
+  doctorSchedule(@Param('id') id: string) {
+    return this.prisma.scheduleRule.findMany({
+      where: { doctorId: id, isActive: true },
+      select: { id: true, weekday: true, startMinute: true, endMinute: true, branchId: true, branch: { select: { name: true, address: true } }, room: { select: { number: true } } },
+      orderBy: [{ weekday: 'asc' }, { startMinute: 'asc' }],
+    });
   }
 
   @Get('doctors/:id/slots')

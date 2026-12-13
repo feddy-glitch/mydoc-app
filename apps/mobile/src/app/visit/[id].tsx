@@ -1,12 +1,12 @@
-import { useLocalSearchParams } from 'expo-router';
-import { Card, ErrorView, Loading, Screen, Txt } from '../../components/ui';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Btn, Card, ErrorView, Loading, Screen, Txt } from '../../components/ui';
 import { explain } from '../../i18n/glossary';
 import { useApi, useApp } from '../../lib/app';
 import { fmtDate } from '../../lib/format';
 
 export default function VisitDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { t, c, settings } = useApp();
+  const { t, c, settings, user } = useApp();
   const q = useApi<any>(`/visits/${id}`, `visit.${id}`);
   const v = q.data;
   if (!v) return <Screen title={t('visits')}>{q.loading ? <Loading /> : <ErrorView error={q.error ?? '—'} onRetry={q.refetch} />}</Screen>;
@@ -34,6 +34,7 @@ export default function VisitDetail() {
           {notes.map((n) => <Txt key={n.term} style={{ marginTop: 6 }}><Txt weight="700">{n.term}</Txt> — {n.text}</Txt>)}
         </Card>
       ) : null}
+      {user?.role === 'DOCTOR' ? null : <Btn title={t('scheduleAndBook')} icon="calendar-outline" variant="outline" onPress={() => router.push({ pathname: '/doctor/[id]', params: { id: v.doctorId } })} style={{ marginBottom: 10 }} />}
       <Txt muted size={13}>{t('explanationNote')}</Txt>
     </Screen>
   );

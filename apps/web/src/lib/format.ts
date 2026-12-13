@@ -28,6 +28,7 @@ export const APPT_STATUS: Record<string, { label: string; cls: string }> = {
   CANCELLED: { label: "Отменён", cls: "bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200" },
   NO_SHOW: { label: "Не явился", cls: "bg-red-100 text-red-900 dark:bg-red-900/40 dark:text-red-200" },
 };
+export const SOURCE_LABEL: Record<string, string> = { mobile: "Мобильное приложение", web: "Web", registry: "Регистратура" };
 export const LAB_STATUS: Record<string, string> = { ORDERED: "Назначен", IN_PROGRESS: "В работе", READY: "Готов" };
 export const SYNC_STATUS: Record<string, { label: string; cls: string }> = {
   PENDING: { label: "В очереди", cls: "bg-amber-100 text-amber-900" },

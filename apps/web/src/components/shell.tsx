@@ -1,6 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { Activity, Building2, CalendarDays, ClipboardList, FileClock, LayoutDashboard, LogOut, Moon, QrCode, RefreshCw, Stethoscope, Sun, Users, UserCog, BookOpen, Clock } from "lucide-react";
+import { Activity, Building2, ChartColumn, CalendarDays, ClipboardList, FileClock, LayoutDashboard, LogOut, Moon, QrCode, RefreshCw, Stethoscope, Sun, Users, UserCog, BookOpen, Clock } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
@@ -22,6 +22,7 @@ const NAV: Record<string, { href: string; label: string; icon: any }[]> = {
     { href: "/admin/doctors", label: "Специалисты", icon: Stethoscope },
     { href: "/admin/schedules", label: "Расписания", icon: Clock },
     { href: "/admin/appointments", label: "Записи", icon: CalendarDays },
+    { href: "/admin/activity", label: "Активность врачей", icon: ChartColumn },
     { href: "/admin/users", label: "Доступы сотрудников", icon: UserCog },
     { href: "/admin/sync", label: "Синхронизация", icon: RefreshCw },
     { href: "/admin/audit", label: "Журнал событий", icon: FileClock },

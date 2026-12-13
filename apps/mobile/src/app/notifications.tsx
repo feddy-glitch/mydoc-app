@@ -20,6 +20,7 @@ export default function Notifications() {
             invalidate();
             if (n.link?.startsWith('/lab/')) router.push({ pathname: '/lab/[id]', params: { id: n.link.slice(5) } });
             else if (n.link?.startsWith('/appointment/')) router.push({ pathname: '/appointment/[id]', params: { id: n.link.slice(13) } });
+            else if (n.link?.startsWith('/doctor/')) router.push({ pathname: '/doctor/[id]', params: { id: n.link.slice(8) } });
             else router.push('/(tabs)/records');
           }}
         />

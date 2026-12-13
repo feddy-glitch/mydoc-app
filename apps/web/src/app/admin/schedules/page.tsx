@@ -2,9 +2,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { PageTitle } from "@/components/shell";
-import { Button, Card, ErrorBox, Select, Spinner } from "@/components/ui";
+import { Button, Card, Empty, ErrorBox, Select, Spinner } from "@/components/ui";
 import { api, del, patch, post } from "@/lib/api";
-import { hhmmToMinutes, minutesToHHMM } from "@/lib/format";
+import { fmtDateTime, hhmmToMinutes, minutesToHHMM, ROLE_LABEL } from "@/lib/format";
 
 const WD = ["", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
 
@@ -12,11 +12,13 @@ export default function SchedulesPage() {
   const qc = useQueryClient();
   const doctors = useQuery({ queryKey: ["admin-doctors"], queryFn: () => api<any[]>("/admin/doctors") });
   const clinics = useQuery({ queryKey: ["admin-clinics"], queryFn: () => api<any[]>("/admin/clinics") });
-  const [doctorId, setDoctorId] = useState("d1");
-  const rules = useQuery({ queryKey: ["rules", doctorId], queryFn: () => api<any[]>(`/admin/schedule-rules?doctorId=${doctorId}`) });
+  const [picked, setDoctorId] = useState("");
+  const doctorId = picked || doctors.data?.[0]?.id;
+  const rules = useQuery({ queryKey: ["rules", doctorId], queryFn: () => api<any[]>(`/admin/schedule-rules?doctorId=${doctorId}`), enabled: !!doctorId });
+  const changes = useQuery({ queryKey: ["schedule-changes", doctorId], queryFn: () => api<any[]>(`/admin/schedule-changes?doctorId=${doctorId}`), enabled: !!doctorId });
   const doctor = doctors.data?.find((d) => d.id === doctorId);
   const rooms = clinics.data?.flatMap((c) => c.branches).flatMap((b: any) => b.rooms.map((r: any) => ({ ...r, branchName: b.name }))) ?? [];
-  const inv = () => qc.invalidateQueries({ queryKey: ["rules"] });
+  const inv = () => { qc.invalidateQueries({ queryKey: ["rules"] }); qc.invalidateQueries({ queryKey: ["schedule-changes"] }); };
   const [n, setN] = useState({ weekday: 6, start: "10:00", end: "14:00", branchId: "", roomId: "" });
   const add = useMutation({
     mutationFn: () => post("/admin/schedule-rules", { doctorId, branchId: n.branchId || doctor?.branches[0]?.branchId, roomId: n.roomId || null, weekday: n.weekday, startMinute: hhmmToMinutes(n.start), endMinute: hhmmToMinutes(n.end) }),
@@ -68,6 +70,24 @@ export default function SchedulesPage() {
           </div>
         </Card>
       )}
+      <Card className="mt-6" title="Журнал изменений графика">
+        <ErrorBox error={changes.error} />
+        {changes.data?.length ? (
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs text-muted"><tr><th className="py-2">Когда</th><th>Кто</th><th>Было</th><th>Стало</th></tr></thead>
+            <tbody>
+              {changes.data.map((x) => (
+                <tr key={x.id} className="border-t border-border">
+                  <td className="py-2 pr-2">{fmtDateTime(x.at)}</td>
+                  <td>{x.actor?.fullName ?? "—"} <span className="text-xs text-muted">{ROLE_LABEL[x.actor?.role] ?? ""}</span></td>
+                  <td>{x.before ?? "не было"}</td>
+                  <td className="font-semibold">{x.after ?? "удалено"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : <Empty>График этого врача ещё не меняли</Empty>}
+      </Card>
     </>
   );
 }

@@ -22,6 +22,13 @@ export interface Settings {
 }
 const DEFAULT_SETTINGS: Settings = { lang: 'ru', simple: false, theme: 'system', textScale: 1 };
 
+export interface MfaChallenge {
+  challengeId: string;
+  demoCode?: string;
+}
+type LoginResult = { accessToken?: string; user?: User } & Partial<MfaChallenge>;
+const STAFF_IDLE_MS = 5 * 60000; // врач: выход, если приложение было свёрнуто дольше
+
 interface AppCtx {
   ready: boolean;
   user: User | null;
@@ -32,7 +39,9 @@ interface AppCtx {
   isDark: boolean;
   /** Множитель размеров: текст, отступы, высота кнопок */
   s: number;
-  login: (phone: string, password: string) => Promise<void>;
+  /** Врачу сервер отвечает запросом второго фактора: вход завершает verifyMfa */
+  login: (phone: string, password: string) => Promise<MfaChallenge | null>;
+  verifyMfa: (challengeId: string, code: string) => Promise<void>;
   logout: () => Promise<void>;
   // Синхронизация
   net: 'online' | 'offline' | 'noserver';
@@ -69,7 +78,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (await secureToken.get()) {
         try {
           const me = await get<User>('/auth/me', 'me');
-          setUser(me.data);
+          if (me.data.role === 'DOCTOR' && Date.now() - (await prefs.get<number>('hiddenAt', 0)) > STAFF_IDLE_MS) {
+            await secureToken.clear();
+            await secureCache.wipe();
+          } else setUser(me.data);
         } catch {
           await secureToken.clear();
         }
@@ -94,13 +106,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => onUnauthorized(() => logout()), [logout]);
 
-  const login = useCallback(async (phone: string, password: string) => {
-    const r = await send<{ accessToken?: string; user?: User; mfaRequired?: boolean }>('/auth/login', { phone, password });
-    if (!r.accessToken || !r.user) throw new Error('Для сотрудников используйте Web-панель');
-    if (!['PATIENT', 'RELATIVE'].includes(r.user.role)) throw new Error('Мобильное приложение — для пациентов и их родственников. Врачи работают в Web-панели.');
+  const enter = useCallback(async (r: LoginResult) => {
+    if (!r.accessToken || !r.user) throw new Error('Сервер не вернул сессию');
+    if (!['PATIENT', 'RELATIVE', 'DOCTOR'].includes(r.user.role)) throw new Error('Регистратура и администраторы работают в Web-панели.');
     await secureToken.set(r.accessToken);
     setUser(r.user);
   }, []);
+
+  const login = useCallback(async (phone: string, password: string) => {
+    const r = await send<LoginResult>('/auth/login', { phone, password });
+    if (r.challengeId) return { challengeId: r.challengeId, demoCode: r.demoCode };
+    await enter(r);
+    return null;
+  }, [enter]);
+  const verifyMfa = useCallback(async (challengeId: string, code: string) => enter(await send<LoginResult>('/auth/mfa/verify', { challengeId, code })), [enter]);
+
+  // Врач: короткая сессия. Надолго свернул приложение — данные пациентов стираются
+  useEffect(() => {
+    if (user?.role !== 'DOCTOR') return;
+    prefs.set('hiddenAt', Date.now());
+    const sub = AppState.addEventListener('change', async (st) => {
+      if (st === 'background') prefs.set('hiddenAt', Date.now());
+      if (st === 'active' && Date.now() - (await prefs.get<number>('hiddenAt', 0)) > STAFF_IDLE_MS) logout();
+    });
+    return () => sub.remove();
+  }, [user, logout]);
 
   // Отправка очереди и обновление данных при восстановлении связи
   const onReconnect = useCallback(async () => {
@@ -205,10 +235,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       c: isDark ? dark : light,
       isDark,
       s: settings.textScale * (settings.simple ? 1.2 : 1),
-      login, logout, net, lastSync, pending, revision, invalidate,
+      login, verifyMfa, logout, net, lastSync, pending, revision, invalidate,
       syncMessage, clearSyncMessage: () => setSyncMessage(null),
     }),
-    [ready, user, settings, setSettings, isDark, login, logout, net, lastSync, pending, revision, invalidate, syncMessage],
+    [ready, user, settings, setSettings, isDark, login, verifyMfa, logout, net, lastSync, pending, revision, invalidate, syncMessage],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

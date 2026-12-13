@@ -9,10 +9,19 @@ export const fmtDate = (iso: string, l: Lang = 'ru') => new Date(iso).toLocaleDa
 export const fmtDay = (iso: string, l: Lang = 'ru') => new Date(iso).toLocaleDateString(LOCALE[l], opt({ weekday: 'long', day: 'numeric', month: 'long' }));
 export const fmtShort = (iso: string, l: Lang = 'ru') => new Date(iso).toLocaleDateString(LOCALE[l], opt({ weekday: 'short', day: 'numeric', month: 'short' }));
 
+/** 0 = Вс … 6 = Сб, как в графике врача. 2023-01-01 — воскресенье */
+export const fmtWeekday = (wd: number, l: Lang = 'ru') => new Date(`2023-01-0${wd + 1}T06:00:00Z`).toLocaleDateString(LOCALE[l], opt({ weekday: 'long' }));
+export const fmtMinutes = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
 /** 'YYYY-MM-DD' в местном времени Казахстана */
 export const kzDate = (d = new Date()) => new Date(d.getTime() + 5 * 3600e3).toISOString().slice(0, 10);
 export const addDays = (d: string, n: number) => new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10) + n)).toISOString().slice(0, 10);
 export const dayIso = (d: string) => `${d}T06:00:00.000Z`; // полдень по KZ — для форматирования дня
+
+export const age = (birth: string) => {
+  const [b, n] = [new Date(birth), new Date()];
+  return n.getFullYear() - b.getFullYear() - (n.getMonth() * 100 + n.getDate() < b.getMonth() * 100 + b.getDate() ? 1 : 0);
+};
 
 export const isUpcoming = (a: { start: string; end?: string; status: string }) => new Date(a.end ?? a.start).getTime() > Date.now() - 3600e3 && ['CONFIRMED', 'PENDING_CONFIRMATION', 'CHECKED_IN', 'IN_PROGRESS'].includes(a.status);
 

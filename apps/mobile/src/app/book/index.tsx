@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { BookingResult, SlotPicker } from '../../components/booking';
 import { Btn, Card, Chip, Confirm, Field, Loading, Row, Screen, Txt } from '../../components/ui';
@@ -21,10 +21,11 @@ const STEPS = ['city', 'clinic', 'branch', 'specialty', 'doctor', 'time', 'confi
 
 export default function Book() {
   const { t, settings, c, invalidate } = useApp();
-  const { patientId, patientName } = useLocalSearchParams<{ patientId?: string; patientName?: string }>();
+  const { patientId, patientName, ...preset } = useLocalSearchParams<{ patientId?: string; patientName?: string; doctorId?: string; branchId?: string; start?: string }>();
+  const fromDoctor = !!(preset.doctorId && preset.branchId && preset.start); // время выбрано на экране врача, осталось подтвердить
   const draftKey = `draft.booking.${patientId ?? 'me'}`;
-  const [d, setD] = useState<Draft>({});
-  const [step, setStep] = useState(0);
+  const [d, setD] = useState<Draft>(fromDoctor ? preset : {});
+  const [step, setStep] = useState(fromDoctor ? STEPS.length - 1 : 0);
   const [restored, setRestored] = useState(false);
   const [data, setData] = useState<any>({});
   const [busy, setBusy] = useState(false);
@@ -34,6 +35,7 @@ export default function Book() {
 
   // Восстановление черновика записи
   useEffect(() => {
+    if (fromDoctor) return;
     prefs.get<{ d: Draft; step: number } | null>(draftKey, null).then((saved) => {
       if (saved && saved.step > 0) {
         setD(saved.d);
@@ -47,7 +49,7 @@ export default function Book() {
     const nd = { ...d, ...patch };
     setD(nd);
     setStep(nextStep);
-    prefs.set(draftKey, { d: nd, step: nextStep });
+    if (!fromDoctor) prefs.set(draftKey, { d: nd, step: nextStep });
   };
 
   // Загрузка данных для текущего шага
@@ -55,7 +57,10 @@ export default function Book() {
     const s = STEPS[step];
     const load = async () => {
       if (s === 'city') return { cities: await rawGet('/catalog/cities') };
-      if (s === 'clinic') return { clinics: await rawGet(`/catalog/clinics?city=${encodeURIComponent(d.city!)}`) };
+      if (s === 'clinic') {
+        const [clinics, facilities] = await Promise.all([rawGet(`/catalog/clinics?city=${encodeURIComponent(d.city!)}`), rawGet(`/catalog/facilities?city=${encodeURIComponent(d.city!)}`)]);
+        return { clinics, facilities };
+      }
       if (s === 'branch') return { clinics: await rawGet(`/catalog/clinics?city=${encodeURIComponent(d.city!)}`) };
       if (s === 'specialty') return { specialties: await rawGet(`/catalog/specialties?branchId=${d.branchId}`) };
       if (s === 'doctor') return { doctors: await rawGet(`/catalog/doctors?branchId=${d.branchId}&specialtyId=${d.specialtyId}`) };
@@ -66,7 +71,7 @@ export default function Book() {
     load().then(setData).catch((e) => setData({ error: e.message }));
   }, [step, d.city, d.branchId, d.specialtyId, d.doctorId]);
 
-  const back = () => (step > 0 ? go({}, step - 1) : router.back());
+  const back = () => (step > 0 && !fromDoctor ? go({}, step - 1) : router.back());
 
   const submit = async () => {
     setAsk(false);
@@ -75,7 +80,7 @@ export default function Book() {
     try {
       const title = `${data.doctor?.specialty?.name ?? ''}, ${fmtDay(d.start!, settings.lang)} ${fmtTime(d.start!, settings.lang)}`;
       const r = await mutate<any>('/appointments', { doctorId: d.doctorId, branchId: d.branchId, start: d.start, reason: d.reason, patientId }, title);
-      await prefs.remove(draftKey);
+      if (!fromDoctor) await prefs.remove(draftKey);
       setResult(r.queued ? { queued: true } : { queued: false, appointmentId: r.data.id });
       invalidate();
     } catch (e) {
@@ -92,7 +97,7 @@ export default function Book() {
 
   return (
     <Screen title={patientName ? `${t('bookFor')}: ${patientName}` : t('book')} back={false}>
-      <Txt muted size={14}>{`Шаг ${step + 1} из ${STEPS.length}`}</Txt>
+      {fromDoctor ? null : <Txt muted size={14}>{`Шаг ${step + 1} из ${STEPS.length}`}</Txt>}
       <Txt size={22} weight="800" style={{ marginBottom: 12 }}>{titles[step]}</Txt>
       {restored ? <Card style={{ backgroundColor: c.primarySoft }}><Txt size={14}>{t('draftRestored')}</Txt></Card> : null}
 
@@ -100,12 +105,16 @@ export default function Book() {
         <>
           {s === 'city' && data.cities?.map((x: string) => <Row key={x} icon="location-outline" title={x} onPress={() => go({ city: x }, 1)} />)}
           {s === 'clinic' && data.clinics?.map((x: any) => <Row key={x.id} icon="business-outline" title={x.name} subtitle={`★ ${x.description}`} onPress={() => go({ clinicId: x.id }, 2)} />)}
+          {s === 'clinic' && data.facilities?.length ? <Row icon="call-outline" title={t('facilities')} subtitle={t('noOnlineBooking')} onPress={() => router.push({ pathname: '/facilities', params: { city: d.city! } })} /> : null}
           {s === 'branch' && data.clinics?.find((x: any) => x.id === d.clinicId)?.branches.map((b: any) => (
             <Row key={b.id} icon="navigate-outline" title={b.name} subtitle={`${b.address} · ${b.workHours}`} onPress={() => go({ branchId: b.id }, 3)} />
           ))}
           {s === 'specialty' && data.specialties?.map((x: any) => <Row key={x.id} icon={x.icon} title={settings.lang === 'kk' ? x.nameKk || x.name : settings.lang === 'en' ? x.nameEn || x.name : x.name} onPress={() => go({ specialtyId: x.id }, 4)} />)}
           {s === 'doctor' && data.doctors?.map((x: any) => (
-            <Row key={x.id} icon="person-outline" title={x.fullName} subtitle={`${x.category} · ${t('experience')} ${x.experienceYears} ${t('years')} · ★ ${x.rating} · ${x.price.toLocaleString('ru-RU')} ₸`} onPress={() => go({ doctorId: x.id }, 5)} />
+            <Fragment key={x.id}>
+            <Row icon="person-outline" title={x.fullName} subtitle={`${x.category} · ${t('experience')} ${x.experienceYears} ${t('years')} · ★ ${x.rating} · ${x.price.toLocaleString('ru-RU')} ₸`} onPress={() => go({ doctorId: x.id }, 5)} />
+            <Btn title={t('scheduleAndBook')} icon="calendar-outline" variant="ghost" onPress={() => router.push({ pathname: '/doctor/[id]', params: { id: x.id, ...(patientId ? { patientId, patientName } : {}) } })} style={{ marginBottom: 12 }} />
+            </Fragment>
           ))}
           {s === 'time' && (
             <>
@@ -135,7 +144,7 @@ export default function Book() {
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
         <Btn title={`← ${t('back')}`} variant="outline" onPress={back} style={{ flex: 1 }} />
       </View>
-      {settings.simple ? null : (
+      {settings.simple || fromDoctor ? null : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
           {STEPS.slice(0, step).map((st, i) => <Chip key={st} label={`${i + 1}. ${titles[i]}`} onPress={() => go({}, i)} />)}
         </View>

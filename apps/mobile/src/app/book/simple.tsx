@@ -27,7 +27,8 @@ export default function SimpleBook() {
     (async () => {
       const profile = user?.role === 'PATIENT' ? await rawGet('/me/profile') : null;
       const clinics = await rawGet('/catalog/clinics');
-      const cl = clinics.find((x: any) => x.id === profile?.attachedClinic?.id) ?? clinics[0];
+      const cl = clinics.find((x: any) => x.id === profile?.attachedClinic?.id);
+      if (!cl) return router.replace('/book'); // без прикрепления город и клинику выбирает сам пациент
       setClinic(cl);
       const all = await rawGet(`/catalog/specialties`);
       setSpecs(all.filter((s: any) => ['s1', 's2', 's3', 's5', 's7', 's8'].includes(s.id)));
@@ -38,7 +39,7 @@ export default function SimpleBook() {
     setSpec(s);
     setOptions(null);
     // Ищем ближайшее время у всех врачей этой специальности в клинике пациента
-    const doctors = await rawGet(`/catalog/doctors?specialtyId=${s.id}`);
+    const doctors = await rawGet(`/catalog/doctors?specialtyId=${s.id}&city=${encodeURIComponent(clinic.city)}`);
     const inClinic = doctors.filter((d: any) => d.branches.some((b: any) => b.branch.clinic.id === clinic.id));
     const found: any[] = [];
     for (const d of inClinic.length ? inClinic : doctors) {

@@ -8,17 +8,24 @@ import bcrypt from 'bcryptjs';
 import { createHash } from 'node:crypto';
 import { PrismaClient } from '../generated/prisma/client.ts';
 import * as data from './data.ts';
-import { kz } from './date.ts';
+import { facilities, VERIFIED_AT } from './facilities.ts';
+import { kz, toISODateTime, workdaysFromNow } from './date.ts';
 
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
 
+// Координаты зданий — © участники OpenStreetMap
 const COORDS: Record<string, [number, number]> = {
-  b1: [51.1282, 71.4304], b2: [51.1694, 71.4167], b3: [43.2185, 76.9286], b4: [43.2551, 76.9218], b5: [51.1477, 71.4704],
+  b1: [51.132913, 71.427834], b2: [51.172911, 71.406629], b3: [43.211026, 76.914951], b4: [43.253835, 76.925071], b5: [51.161423, 71.460105],
+  b6: [51.128736, 71.381561], b7: [51.170652, 71.440889], b8: [43.239763, 76.913303], b9: [43.236075, 76.958863], b10: [51.165143, 71.428324], b11: [51.148766, 71.467818],
+  b12: [42.316339, 69.606809], b13: [42.333714, 69.603717], b14: [49.816676, 73.100082], b15: [49.795813, 73.093586], b16: [43.263209, 76.940822],
+  b17: [54.868569, 69.131312], b18: [54.866838, 69.13786], b19: [54.86771, 69.150463], b20: [54.859231, 69.161879], b21: [54.869217, 69.136213],
 };
 const SPEC_I18N: Record<string, [string, string]> = {
   s1: ['Терапевт', 'General practitioner'], s2: ['Кардиолог', 'Cardiologist'], s3: ['Невролог', 'Neurologist'], s4: ['Педиатр', 'Pediatrician'],
   s5: ['Эндокринолог', 'Endocrinologist'], s6: ['Гастроэнтеролог', 'Gastroenterologist'], s7: ['Офтальмолог', 'Ophthalmologist'], s8: ['ЛОР (оториноларинголог)', 'ENT specialist'],
+  s9: ['Хирург', 'Surgeon'], s10: ['Травматолог', 'Trauma and orthopaedic surgeon'], s11: ['Гинеколог', 'Gynaecologist'], s12: ['УДЗ дәрігері', 'Ultrasound specialist'],
 };
+const SOURCES = ['mobile', 'registry', 'web'] as const;
 const apptStatus = { scheduled: 'CONFIRMED', in_progress: 'IN_PROGRESS', completed: 'COMPLETED', cancelled: 'CANCELLED' } as const;
 const labStatus = { ordered: 'ORDERED', in_progress: 'IN_PROGRESS', ready: 'READY' } as const;
 
@@ -26,10 +33,10 @@ async function main() {
   console.log('Очистка...');
   await prisma.$transaction([
     prisma.idempotencyRecord.deleteMany(), prisma.integrationEvent.deleteMany(), prisma.auditLog.deleteMany(), prisma.notification.deleteMany(),
-    prisma.delegation.deleteMany(), prisma.clinicalRevision.deleteMany(), prisma.prescription.deleteMany(), prisma.document.deleteMany(),
+    prisma.delegation.deleteMany(), prisma.doctorFollow.deleteMany(), prisma.clinicalRevision.deleteMany(), prisma.prescription.deleteMany(), prisma.document.deleteMany(),
     prisma.labResult.deleteMany(), prisma.visit.deleteMany(), prisma.appointment.deleteMany(), prisma.scheduleRule.deleteMany(),
     prisma.user.deleteMany(), prisma.doctorBranch.deleteMany(), prisma.doctor.deleteMany(), prisma.room.deleteMany(), prisma.branch.deleteMany(),
-    prisma.clinic.deleteMany(), prisma.specialty.deleteMany(), prisma.patient.deleteMany(), prisma.clinicalProtocol.deleteMany(),
+    prisma.clinic.deleteMany(), prisma.specialty.deleteMany(), prisma.patient.deleteMany(), prisma.clinicalProtocol.deleteMany(), prisma.facility.deleteMany(),
   ]);
 
   console.log('Клиники и филиалы...');
@@ -43,6 +50,8 @@ async function main() {
       await prisma.room.create({ data: { id: `${b.id}-r${i}`, branchId: b.id, number: `${100 + i}`, floor: 1, purpose: i === 4 ? 'Процедурный' : 'Консультативный' } });
     }
   }
+  // Настоящие учреждения — только справка, без записи и врачей
+  await prisma.facility.createMany({ data: facilities.map(({ coords, ...f }) => ({ ...f, city: 'Петропавловск', lat: coords?.[0], lng: coords?.[1], verifiedAt: new Date(VERIFIED_AT) })) });
   for (const s of data.specialties) {
     await prisma.specialty.create({ data: { id: s.id, name: s.name, icon: s.icon, nameKk: SPEC_I18N[s.id][0], nameEn: SPEC_I18N[s.id][1] } });
   }
@@ -82,6 +91,7 @@ async function main() {
     { phone: '+77022223344', fullName: 'Данияр Ахметов', role: 'PATIENT', patientId: 'p2' },
     { phone: '+77053334455', fullName: 'Елена Ким', role: 'PATIENT', patientId: 'p3' },
     { phone: '+77074445566', fullName: 'Арман Жумабеков', role: 'PATIENT', patientId: 'p4' },
+    { phone: '+77016667788', fullName: 'Тимур Мукашев', role: 'PATIENT', patientId: 'p7' },
     { phone: '+77013334455', fullName: 'Дана Ибраева (дочь)', role: 'RELATIVE' },
     { phone: '+77019990011', fullName: 'Ерлан Сапаров', role: 'DOCTOR', doctorId: 'd1', mfaEnabled: true },
     { phone: '+77017778899', fullName: 'Динара Ахметова', role: 'DOCTOR', doctorId: 'd2', mfaEnabled: true },
@@ -108,7 +118,7 @@ async function main() {
     await prisma.appointment.create({
       data: {
         id: a.id, patientId: a.patientId, doctorId: a.doctorId, branchId: a.branchId, start: kz(a.start), end: kz(a.end),
-        status: apptStatus[a.status], reason: a.reason, syncStatus: 'CONFIRMED', checkInCode: `CHK-${a.id.toUpperCase()}`,
+        status: apptStatus[a.status], reason: a.reason, syncStatus: 'CONFIRMED', source: SOURCES[Number(a.id.slice(1)) % 3], checkInCode: `CHK-${a.id.toUpperCase()}`,
       },
     });
   }
@@ -133,6 +143,23 @@ async function main() {
       },
     });
     await prisma.clinicalRevision.create({ data: { entity: 'Visit', entityId: v.id, patientId: v.patientId, version: 1, authorId: doctorUser(v.doctorId), action: 'sign', snapshot: content, createdAt: kz(v.date) } });
+  }
+
+  // История последних 4 недель по всем врачам — для статистики и отчётов администратора
+  const PAST = ['COMPLETED', 'COMPLETED', 'COMPLETED', 'COMPLETED', 'CANCELLED', 'COMPLETED', 'NO_SHOW'] as const;
+  for (const [i, doc] of data.doctors.entries()) {
+    for (let k = 0; k < 5; k++) {
+      const status = PAST[(i + k) % PAST.length];
+      const start = kz(toISODateTime(workdaysFromNow(-(2 + k * 4 + (i % 3)), 9 + ((i + k) % 4), 0)));
+      const where = { patientId: `p${8 + ((i + k) % 3)}`, doctorId: doc.id, branchId: doc.branchIds[0] };
+      const ap = await prisma.appointment.create({ data: { ...where, start, end: new Date(start.getTime() + 30 * 60000), status, source: SOURCES[(i * 2 + k) % 3], syncStatus: 'CONFIRMED' } });
+      if (status !== 'COMPLETED') continue;
+      const content = { complaints: 'Жалоб нет', anamnesis: '', objective: 'Состояние удовлетворительное', diagnosisCode: 'Z00.0', diagnosisName: 'Общий медицинский осмотр', recommendations: 'Плановый осмотр через год' };
+      const signed = (i + k) % 4 !== 0; // часть протоколов осталась черновиками
+      await prisma.visit.create({
+        data: { ...where, ...content, appointmentId: ap.id, date: start, ...(signed ? { status: 'SIGNED' as const, signedAt: start, signedById: doctorUser(doc.id), contentHash: createHash('sha256').update(JSON.stringify(content)).digest('hex') } : {}) },
+      });
+    }
   }
 
   console.log('Анализы, назначения, документы...');

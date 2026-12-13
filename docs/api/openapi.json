@@ -186,6 +186,30 @@
         ]
       }
     },
+    "/api/v1/catalog/facilities": {
+      "get": {
+        "operationId": "CatalogController_facilities",
+        "parameters": [
+          {
+            "name": "city",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Справочник настоящих медучреждений города: адрес, телефон, маршрут. Онлайн-запись не подключена",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
     "/api/v1/catalog/branches/{id}": {
       "get": {
         "operationId": "CatalogController_branch",
@@ -303,6 +327,30 @@
         ]
       }
     },
+    "/api/v1/catalog/doctors/{id}/schedule": {
+      "get": {
+        "operationId": "CatalogController_doctorSchedule",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Недельный график врача: день (1 = Пн), часы, филиал, кабинет",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
     "/api/v1/catalog/doctors/{id}/slots": {
       "get": {
         "operationId": "CatalogController_doctorSlots",
@@ -401,7 +449,16 @@
     "/api/v1/appointments": {
       "post": {
         "operationId": "AppointmentsController_book",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "x-client",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1644,6 +1701,105 @@
         ]
       }
     },
+    "/api/v1/me/followed-doctors": {
+      "get": {
+        "operationId": "MeController_followed",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Врачи, за графиком которых следит пользователь, и их ближайшее свободное время",
+        "tags": [
+          "me"
+        ]
+      },
+      "post": {
+        "operationId": "MeController_follow",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "doctorId": {
+                    "type": "string"
+                  },
+                  "notifyOn": {
+                    "default": [
+                      "hours",
+                      "slots"
+                    ],
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "hours",
+                        "slots"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "doctorId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Следить за графиком врача или изменить, о чём уведомлять (hours — график, slots — освободилось время)",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/followed-doctors/{doctorId}": {
+      "delete": {
+        "operationId": "MeController_unfollow",
+        "parameters": [
+          {
+            "name": "doctorId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/api/v1/me/profile": {
       "get": {
         "operationId": "MeController_profile",
@@ -1705,13 +1861,13 @@
                 "properties": {
                   "startMinute": {
                     "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991
+                    "minimum": 0,
+                    "maximum": 1440
                   },
                   "endMinute": {
                     "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991
+                    "minimum": 0,
+                    "maximum": 1440
                   },
                   "isActive": {
                     "type": "boolean"
@@ -2453,6 +2609,72 @@
         ]
       }
     },
+    "/api/v1/admin/schedule-changes": {
+      "get": {
+        "operationId": "AdminController_scheduleChanges",
+        "parameters": [
+          {
+            "name": "doctorId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Журнал изменений графика: кто, когда, было и стало",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/doctor-activity": {
+      "get": {
+        "operationId": "AdminController_doctorActivity",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Приёмы, неявки, отмены и протоколы по врачам за период (from/to — YYYY-MM-DD включительно)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/appointments": {
       "get": {
         "operationId": "AdminController_appointments",
@@ -2475,6 +2697,38 @@
           },
           {
             "name": "branchId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "clinicId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "doctorId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "source",
             "required": true,
             "in": "query",
             "schema": {
@@ -2635,6 +2889,38 @@
           },
           {
             "name": "result",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "user",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "patient",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
             "required": true,
             "in": "query",
             "schema": {

@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth.types.ts';
+import { FollowsService } from '../catalog/follows.service.ts';
 import { SlotsService } from '../catalog/slots.service.ts';
 import { AccessService } from '../common/access.service.ts';
 import { AuditService } from '../common/audit.service.ts';
@@ -25,6 +26,7 @@ export class AppointmentsService {
     private events: EventsService,
     private notify: NotificationsService,
     private sync: SyncWorker,
+    private follows: FollowsService,
   ) {}
 
   private async notifyPatient(patientId: string, title: string, body: string, link?: string) {
@@ -44,7 +46,7 @@ export class AppointmentsService {
     this.events.emit('slots.changed', { doctorId: a.doctorId, date: localDate(a.start) }, { all: true });
   }
 
-  async book(u: AuthUser, input: { patientId?: string; doctorId: string; branchId: string; start: string; reason?: string }) {
+  async book(u: AuthUser, input: { patientId?: string; doctorId: string; branchId: string; start: string; reason?: string }, source: 'mobile' | 'web' | 'registry') {
     const patientId = input.patientId ?? u.patientId;
     if (!patientId) throw new BadRequestException('Не указан пациент');
     await this.access.assert(u, patientId, 'book', 'appointment.book');
@@ -62,7 +64,7 @@ export class AppointmentsService {
       return tx.appointment.create({
         data: {
           patientId, doctorId: input.doctorId, branchId: input.branchId,
-          start: new Date(slot.start), end: new Date(slot.end), reason: input.reason, status: 'CONFIRMED', createdById: u.id,
+          start: new Date(slot.start), end: new Date(slot.end), reason: input.reason, status: 'CONFIRMED', createdById: u.id, source,
         },
         include,
       });
@@ -112,6 +114,7 @@ export class AppointmentsService {
     await this.audit.log(u, `appointment.${String(status).toLowerCase()}`, { entity: 'Appointment', entityId: id, patientId: a.patientId });
     const updated = await this.prisma.appointment.findUniqueOrThrow({ where: { id }, include });
     this.broadcast('appointment.updated', updated);
+    if (status === 'CANCELLED' && a.status !== 'CANCELLED') await this.follows.slotFreed(a, u.id);
     return updated;
   }
 
@@ -138,6 +141,7 @@ export class AppointmentsService {
     const updated = await this.prisma.appointment.findUniqueOrThrow({ where: { id }, include });
     this.events.emit('slots.changed', { doctorId: a.doctorId, date: localDate(a.start) }, { all: true });
     this.broadcast('appointment.updated', updated);
+    await this.follows.slotFreed(a, u.id);
     if (u.patientId !== a.patientId) await this.notifyPatient(a.patientId, 'Изменение в записи', `Приём перенесён на ${fmt(updated.start)}.`, `/appointment/${id}`);
     return updated;
   }

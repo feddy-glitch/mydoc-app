@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Controller, Get, Headers, Param, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import type { AuthUser } from '../auth/auth.types.ts';
@@ -26,8 +26,8 @@ export class AppointmentsController {
   @Post()
   @ApiOperation({ summary: 'Записаться на приём. Поддерживает Idempotency-Key.' })
   @ApiZodBody(BookSchema)
-  book(@CurrentUser() u: AuthUser, @ZBody(BookSchema) body: z.infer<typeof BookSchema>) {
-    return this.svc.book(u, body);
+  book(@CurrentUser() u: AuthUser, @ZBody(BookSchema) body: z.infer<typeof BookSchema>, @Headers('x-client') client?: string) {
+    return this.svc.book(u, body, u.role === 'REGISTRAR' ? 'registry' : client === 'mobile' ? 'mobile' : 'web');
   }
 
   @Get('mine')

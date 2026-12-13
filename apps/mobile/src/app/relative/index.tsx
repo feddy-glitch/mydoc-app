@@ -23,6 +23,8 @@ export default function RelativeHome() {
         {err ? <ErrorView error={err} /> : null}
         <Btn title={t('accept')} disabled={code.length !== 6} onPress={async () => { setErr(null); try { await send('/delegations/accept', { inviteCode: code }); setCode(''); invalidate(); } catch (e) { setErr((e as Error).message); } }} />
       </Card>
+      <Row icon="medkit-outline" title={t('myDoctors')} onPress={() => router.push('/doctors')} />
+      <Row icon="notifications-outline" title={t('notifications')} onPress={() => router.push('/notifications')} />
       <Row icon="settings-outline" title={t('settings')} onPress={() => router.push('/settings')} />
       <Row icon="log-out-outline" tone="danger" title={t('logout')} onPress={() => setAsk(true)} />
       <Confirm visible={ask} text={t('logoutConfirm')} yes={t('logout')} no={t('cancel')} danger onYes={async () => { setAsk(false); await logout(); router.replace('/login'); }} onNo={() => setAsk(false)} />

@@ -33,7 +33,7 @@ export const onUnauthorized = (fn: () => void) => (unauthorized = fn);
 
 async function raw<T>(path: string, method = 'GET', body?: unknown, idemKey?: string): Promise<T> {
   const token = await secureToken.get();
-  const headers: Record<string, string> = { 'Content-Type': 'application/json', 'Accept-Language': 'ru' };
+  const headers: Record<string, string> = { 'Content-Type': 'application/json', 'Accept-Language': 'ru', 'X-Client': 'mobile' };
   if (token) headers.Authorization = `Bearer ${token}`;
   if (idemKey) headers['Idempotency-Key'] = idemKey;
   let res: Response;

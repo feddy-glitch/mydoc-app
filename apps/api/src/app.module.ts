@@ -7,6 +7,7 @@ import { AuthController } from './auth/auth.controller.ts';
 import { AuthGuard } from './auth/auth.guard.ts';
 import { AuthService } from './auth/auth.service.ts';
 import { CatalogController } from './catalog/catalog.controller.ts';
+import { FollowsService } from './catalog/follows.service.ts';
 import { SlotsService } from './catalog/slots.service.ts';
 import { ClinicalController } from './clinical/clinical.controller.ts';
 import { ClinicalService } from './clinical/clinical.service.ts';
@@ -34,7 +35,7 @@ import { MeController } from './patients/me.controller.ts';
   ],
   providers: [
     PrismaService, AuditService, AccessService, EventsService, NotificationsService, AuthService,
-    SlotsService, AppointmentsService, ClinicalService, SyncWorker,
+    SlotsService, FollowsService, AppointmentsService, ClinicalService, SyncWorker,
     {
       provide: MYDOC_CONNECTOR,
       // Demo Mode ↔ Integration Mode переключается переменной MYDOC_MODE

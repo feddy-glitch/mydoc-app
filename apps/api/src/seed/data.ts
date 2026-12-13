@@ -1,5 +1,7 @@
 /**
  * Демо-данные MyDoc. Все клиники, врачи и пациенты вымышлены.
+ * Адреса — существующие здания (координаты из OpenStreetMap), взяты только для демонстрации маршрута:
+ * медицинских организаций MyDoc по этим адресам нет.
  * Даты строятся относительно сегодняшнего дня, чтобы демо всегда было «живым».
  */
 import { daysFromNow, workdaysFromNow, toISODate, toISODateTime } from './date.ts';
@@ -26,14 +28,40 @@ export const clinics: Clinic[] = [
   { id: 'c1', name: 'Клиника «Денсаулық»', city: 'Астана', rating: 4.8, logoColor: '#1E6FD9', description: 'Многопрофильная клиника: консультации, диагностика, лаборатория.' },
   { id: 'c2', name: 'Медцентр «Шипагер»', city: 'Алматы', rating: 4.7, logoColor: '#0E9F8A', description: 'Сеть медицинских центров с собственной лабораторией.' },
   { id: 'c3', name: 'Семейная клиника «Мейірім»', city: 'Астана', rating: 4.9, logoColor: '#E0663C', description: 'Семейная медицина и педиатрия, прикрепление ПМСП.' },
+  { id: 'c4', name: 'Многопрофильная больница «Арқау Мед»', city: 'Астана', rating: 4.7, logoColor: '#7A4FD0', description: 'Круглосуточный стационар и поликлиника: хирургия, травматология, терапия.' },
+  { id: 'c5', name: 'Детская больница «Ботақан»', city: 'Алматы', rating: 4.9, logoColor: '#D94F8A', description: 'Детский стационар и консультации детских специалистов.' },
+  { id: 'c6', name: 'Диагностический центр «Айқын»', city: 'Астана', rating: 4.6, logoColor: '#2B8FB3', description: 'УЗИ, функциональная диагностика и консультации специалистов.' },
+  { id: 'c7', name: 'Больница «Оңтүстік Шипа»', city: 'Шымкент', rating: 4.6, logoColor: '#C9871F', description: 'Многопрофильный стационар с поликлиническим отделением.' },
+  { id: 'c8', name: 'Больница «Кенші Мед»', city: 'Караганда', rating: 4.7, logoColor: '#4C6B8A', description: 'Многопрофильная больница: терапия, хирургия, травматология.' },
+  { id: 'c9', name: 'Хирургическая больница «Тірек»', city: 'Алматы', rating: 4.8, logoColor: '#3F8F4F', description: 'Плановая хирургия, травматология и гинекология.' },
+  { id: 'c10', name: 'Многопрофильная больница «Ақсұңқар»', city: 'Петропавловск', rating: 4.7, logoColor: '#A0522D', description: 'Вымышленная демо-клиника: стационар, хирургия, травматология, кардиология.' },
+  { id: 'c11', name: 'Семейная поликлиника «Жеті Қайың»', city: 'Петропавловск', rating: 4.7, logoColor: '#2E8B57', description: 'Вымышленная демо-клиника: семейная медицина, прикрепление ПМСП.' },
+  { id: 'c12', name: 'Детская больница «Күншуақ»', city: 'Петропавловск', rating: 4.7, logoColor: '#C2560C', description: 'Вымышленная демо-клиника: педиатрия и детские специалисты.' },
+  { id: 'c13', name: 'Диагностический центр «Анық»', city: 'Петропавловск', rating: 4.7, logoColor: '#3558A8', description: 'Вымышленная демо-клиника: УЗИ, лаборатория, консультации.' },
 ];
 
 export const branches: Branch[] = [
-  { id: 'b1', clinicId: 'c1', name: 'Филиал Есиль', address: 'пр. Мангилик Ел, 55', phone: '+7 7172 55 00 01', workHours: 'Пн–Сб 08:00–20:00' },
-  { id: 'b2', clinicId: 'c1', name: 'Филиал Сарыарка', address: 'ул. Кенесары, 40', phone: '+7 7172 55 00 02', workHours: 'Пн–Пт 08:00–18:00' },
-  { id: 'b3', clinicId: 'c2', name: 'Филиал Бостандык', address: 'пр. Аль-Фараби, 77', phone: '+7 727 300 10 10', workHours: 'Ежедневно 08:00–21:00' },
-  { id: 'b4', clinicId: 'c2', name: 'Филиал Алмалы', address: 'ул. Толе би, 120', phone: '+7 727 300 10 20', workHours: 'Пн–Сб 09:00–19:00' },
-  { id: 'b5', clinicId: 'c3', name: 'Главный корпус', address: 'ул. Жубанова, 10', phone: '+7 7172 77 30 30', workHours: 'Пн–Сб 08:00–20:00' },
+  { id: 'b1', clinicId: 'c1', name: 'Филиал Есиль', address: '010000, Астана, район Есиль, ул. Сарайшык, 34', phone: '+7 7172 55 00 01', workHours: 'Пн–Сб 08:00–20:00' },
+  { id: 'b2', clinicId: 'c1', name: 'Филиал Сарыарка', address: '010000, Астана, район Сарыарка, пр. Сарыарка, 31', phone: '+7 7172 55 00 02', workHours: 'Пн–Сб 08:00–20:00' },
+  { id: 'b3', clinicId: 'c2', name: 'Филиал Бостандык', address: '050040, Алматы, Бостандыкский район, пр. Аль-Фараби, 77', phone: '+7 727 300 10 10', workHours: 'Пн–Сб 08:00–21:00' },
+  { id: 'b4', clinicId: 'c2', name: 'Филиал Алмалы', address: '050012, Алматы, Алмалинский район, ул. Толе би, 101', phone: '+7 727 300 10 20', workHours: 'Пн–Сб 09:00–20:00' },
+  { id: 'b5', clinicId: 'c3', name: 'Главный корпус', address: '010000, Астана, район Байконур, ул. Жубанова, 10', phone: '+7 7172 77 30 30', workHours: 'Пн–Сб 08:00–20:00' },
+  { id: 'b6', clinicId: 'c4', name: 'Стационар', address: '010000, Астана, район Нура, ул. Сыганак, 18', phone: '+7 700 000 04 06', workHours: 'Круглосуточно, приём врачей Пн–Сб 08:00–20:00' },
+  { id: 'b7', clinicId: 'c4', name: 'Поликлиника', address: '010000, Астана, район Байконур, пр. Абая, 63', phone: '+7 700 000 04 07', workHours: 'Пн–Сб 08:00–20:00' },
+  { id: 'b8', clinicId: 'c5', name: 'Детский стационар', address: '050008, Алматы, Бостандыкский район, пр. Абая, 52', phone: '+7 700 000 05 08', workHours: 'Круглосуточно, приём врачей Пн–Сб 08:00–20:00' },
+  { id: 'b9', clinicId: 'c5', name: 'Детское консультативное отделение', address: '050051, Алматы, Медеуский район, пр. Достык, 132', phone: '+7 700 000 05 09', workHours: 'Пн–Сб 08:00–20:00' },
+  { id: 'b10', clinicId: 'c6', name: 'Центральный филиал', address: '010000, Астана, район Байконур, пр. Республики, 24', phone: '+7 700 000 06 10', workHours: 'Пн–Сб 08:00–20:00' },
+  { id: 'b11', clinicId: 'c6', name: 'Филиал Алматинский', address: '010000, Астана, район Алматы, ул. Петрова, 18', phone: '+7 700 000 06 11', workHours: 'Пн–Сб 09:00–20:00' },
+  { id: 'b12', clinicId: 'c7', name: 'Стационар', address: '160011, Шымкент, Аль-Фарабийский район, пр. Тауке хана, 43', phone: '+7 700 000 07 12', workHours: 'Круглосуточно, приём врачей Пн–Сб 08:00–20:00' },
+  { id: 'b13', clinicId: 'c7', name: 'Поликлиническое отделение', address: '160042, Шымкент, район Туран, пр. Кунаева, 59', phone: '+7 700 000 07 13', workHours: 'Пн–Сб 08:00–20:00' },
+  { id: 'b14', clinicId: 'c8', name: 'Стационар', address: '100017, Караганда, пр. Нурсултана Назарбаева, 33', phone: '+7 700 000 08 14', workHours: 'Круглосуточно, приём врачей Пн–Сб 08:00–20:00' },
+  { id: 'b15', clinicId: 'c8', name: 'Поликлиника', address: '100012, Караганда, ул. Ермекова, 52', phone: '+7 700 000 08 15', workHours: 'Пн–Сб 08:00–20:00' },
+  { id: 'b16', clinicId: 'c9', name: 'Главный корпус', address: '050004, Алматы, Алмалинский район, пр. Абылай хана, 60', phone: '+7 700 000 09 16', workHours: 'Круглосуточно, приём врачей Пн–Сб 08:00–20:00' },
+  { id: 'b17', clinicId: 'c10', name: 'Стационар', address: '150000, Петропавловск, ул. Конституции Казахстана, 28', phone: '+7 700 000 10 17', workHours: 'Круглосуточно, приём врачей Пн–Сб 08:00–20:00' },
+  { id: 'b18', clinicId: 'c11', name: 'Филиал Центр', address: '150000, Петропавловск, ул. Жамбыла, 174', phone: '+7 700 000 11 18', workHours: 'Пн–Сб 08:00–20:00' },
+  { id: 'b19', clinicId: 'c11', name: 'Филиал на Абая', address: '150000, Петропавловск, ул. Абая, 90', phone: '+7 700 000 11 19', workHours: 'Пн–Сб 08:00–20:00' },
+  { id: 'b20', clinicId: 'c12', name: 'Главный корпус', address: '150000, Петропавловск, ул. Сатпаева, 30', phone: '+7 700 000 12 20', workHours: 'Круглосуточно, приём врачей Пн–Сб 08:00–20:00' },
+  { id: 'b21', clinicId: 'c13', name: 'Лаборатория и диагностика', address: '150000, Петропавловск, ул. Букетова, 31', phone: '+7 700 000 13 21', workHours: 'Пн–Сб 08:00–20:00' },
 ];
 
 export const specialties: Specialty[] = [
@@ -45,6 +73,10 @@ export const specialties: Specialty[] = [
   { id: 's6', name: 'Гастроэнтеролог', icon: 'nutrition-outline' },
   { id: 's7', name: 'Офтальмолог', icon: 'eye-outline' },
   { id: 's8', name: 'ЛОР', icon: 'ear-outline' },
+  { id: 's9', name: 'Хирург', icon: 'bandage-outline' },
+  { id: 's10', name: 'Травматолог', icon: 'body-outline' },
+  { id: 's11', name: 'Гинеколог', icon: 'woman-outline' },
+  { id: 's12', name: 'Врач УЗИ', icon: 'scan-outline' },
 ];
 
 export const doctors: Doctor[] = [
@@ -60,6 +92,39 @@ export const doctors: Doctor[] = [
   { id: 'd10', fullName: 'Абенова Камила Маратовна', specialtyId: 's4', branchIds: ['b5'], experienceYears: 14, category: 'Высшая категория', rating: 5.0, price: 8000 },
   { id: 'd11', fullName: 'Мусин Руслан Аскарович', specialtyId: 's1', branchIds: ['b5'], experienceYears: 8, category: 'Первая категория', rating: 4.8, price: 7000 },
   { id: 'd12', fullName: 'Ким Виктория Игоревна', specialtyId: 's3', branchIds: ['b5', 'b1'], experienceYears: 13, category: 'Высшая категория', rating: 4.8, price: 12000 },
+  { id: 'd13', fullName: 'Тлеубаев Нурлан Сабитович', specialtyId: 's9', branchIds: ['b6', 'b7'], experienceYears: 17, category: 'Высшая категория', rating: 4.8, price: 13000 },
+  { id: 'd14', fullName: 'Серикбай Жанар Ануарбековна', specialtyId: 's10', branchIds: ['b6'], experienceYears: 12, category: 'Высшая категория', rating: 4.7, price: 12000 },
+  { id: 'd15', fullName: 'Абдрахманов Даулет Канатович', specialtyId: 's1', branchIds: ['b7', 'b6'], experienceYears: 9, category: 'Первая категория', rating: 4.6, price: 8500 },
+  { id: 'd16', fullName: 'Юсупова Камшат Бауыржановна', specialtyId: 's11', branchIds: ['b7'], experienceYears: 14, category: 'Высшая категория', rating: 4.8, price: 12000 },
+  { id: 'd17', fullName: 'Есимова Айнур Толегеновна', specialtyId: 's4', branchIds: ['b8', 'b9'], experienceYears: 16, category: 'Высшая категория', rating: 4.9, price: 11000 },
+  { id: 'd18', fullName: 'Рахимов Санжар Ильясович', specialtyId: 's9', branchIds: ['b8'], experienceYears: 11, category: 'Первая категория', rating: 4.7, price: 13000 },
+  { id: 'd19', fullName: 'Петренко Наталья Андреевна', specialtyId: 's8', branchIds: ['b9'], experienceYears: 10, category: 'Первая категория', rating: 4.7, price: 10000 },
+  { id: 'd20', fullName: 'Байжанов Алмас Кайсарович', specialtyId: 's3', branchIds: ['b9', 'b8'], experienceYears: 13, category: 'Высшая категория', rating: 4.8, price: 12500 },
+  { id: 'd21', fullName: 'Калиева Сабина Маратовна', specialtyId: 's12', branchIds: ['b10', 'b11'], experienceYears: 8, category: 'Первая категория', rating: 4.6, price: 9000 },
+  { id: 'd22', fullName: 'Омаров Бекзат Нурланович', specialtyId: 's2', branchIds: ['b10'], experienceYears: 15, category: 'Высшая категория', rating: 4.7, price: 13500 },
+  { id: 'd23', fullName: 'Цой Марина Львовна', specialtyId: 's5', branchIds: ['b11', 'b10'], experienceYears: 12, category: 'Высшая категория', rating: 4.7, price: 11500 },
+  { id: 'd24', fullName: 'Турсунов Фархад Рустамович', specialtyId: 's9', branchIds: ['b12'], experienceYears: 19, category: 'Высшая категория', rating: 4.8, price: 10000 },
+  { id: 'd25', fullName: 'Мырзабекова Лаура Сакеновна', specialtyId: 's1', branchIds: ['b13', 'b12'], experienceYears: 7, category: 'Первая категория', rating: 4.6, price: 7000 },
+  { id: 'd26', fullName: 'Исмаилова Зарина Бахтияровна', specialtyId: 's11', branchIds: ['b13'], experienceYears: 11, category: 'Первая категория', rating: 4.7, price: 9000 },
+  { id: 'd27', fullName: 'Досжанов Ержан Муратович', specialtyId: 's10', branchIds: ['b12', 'b13'], experienceYears: 10, category: 'Первая категория', rating: 4.6, price: 9500 },
+  { id: 'd28', fullName: 'Шмидт Андрей Викторович', specialtyId: 's9', branchIds: ['b14'], experienceYears: 21, category: 'Высшая категория', rating: 4.9, price: 11000 },
+  { id: 'd29', fullName: 'Кенжебаев Олжас Талгатович', specialtyId: 's10', branchIds: ['b14', 'b15'], experienceYears: 9, category: 'Первая категория', rating: 4.6, price: 9500 },
+  { id: 'd30', fullName: 'Садыкова Меруерт Жанатовна', specialtyId: 's1', branchIds: ['b15'], experienceYears: 13, category: 'Высшая категория', rating: 4.8, price: 7500 },
+  { id: 'd31', fullName: 'Галиева Алия Ринатовна', specialtyId: 's2', branchIds: ['b15', 'b14'], experienceYears: 16, category: 'Высшая категория', rating: 4.8, price: 11000 },
+  { id: 'd32', fullName: 'Нургалиев Арман Бейбитович', specialtyId: 's9', branchIds: ['b16'], experienceYears: 18, category: 'Высшая категория', rating: 4.9, price: 16000 },
+  { id: 'd33', fullName: 'Власова Екатерина Юрьевна', specialtyId: 's11', branchIds: ['b16'], experienceYears: 12, category: 'Высшая категория', rating: 4.8, price: 14000 },
+  { id: 'd34', fullName: 'Жаксылыков Диас Еркинович', specialtyId: 's10', branchIds: ['b16'], experienceYears: 6, category: 'Вторая категория', rating: 4.5, price: 11000 },
+  { id: 'd35', fullName: 'Айтбаев Серик Жомартович', specialtyId: 's9', branchIds: ['b17'], experienceYears: 20, category: 'Высшая категория', rating: 4.8, price: 9500 },
+  { id: 'd36', fullName: 'Мельник Ирина Владимировна', specialtyId: 's1', branchIds: ['b17'], experienceYears: 15, category: 'Высшая категория', rating: 4.7, price: 7000 },
+  { id: 'd37', fullName: 'Темирханов Ануар Болатович', specialtyId: 's10', branchIds: ['b17'], experienceYears: 10, category: 'Первая категория', rating: 4.6, price: 8500 },
+  { id: 'd38', fullName: 'Шаймерденова Ляззат Кабдуловна', specialtyId: 's2', branchIds: ['b17'], experienceYears: 17, category: 'Высшая категория', rating: 4.8, price: 10500 },
+  { id: 'd39', fullName: 'Козлова Татьяна Николаевна', specialtyId: 's1', branchIds: ['b18', 'b19'], experienceYears: 19, category: 'Высшая категория', rating: 4.9, price: 6000 },
+  { id: 'd40', fullName: 'Утегенов Марат Сагынович', specialtyId: 's3', branchIds: ['b18'], experienceYears: 11, category: 'Первая категория', rating: 4.6, price: 8000 },
+  { id: 'd41', fullName: 'Бердибаева Индира Асхатовна', specialtyId: 's11', branchIds: ['b19', 'b18'], experienceYears: 13, category: 'Высшая категория', rating: 4.7, price: 8500 },
+  { id: 'd42', fullName: 'Ташенова Гаухар Ермуратовна', specialtyId: 's4', branchIds: ['b20'], experienceYears: 14, category: 'Высшая категория', rating: 4.9, price: 7500 },
+  { id: 'd43', fullName: 'Литвин Павел Олегович', specialtyId: 's8', branchIds: ['b20'], experienceYears: 8, category: 'Первая категория', rating: 4.6, price: 8000 },
+  { id: 'd44', fullName: 'Нургожина Аида Сериковна', specialtyId: 's12', branchIds: ['b21'], experienceYears: 9, category: 'Первая категория', rating: 4.7, price: 7500 },
+  { id: 'd45', fullName: 'Сейтжанов Адиль Русланович', specialtyId: 's5', branchIds: ['b21'], experienceYears: 12, category: 'Высшая категория', rating: 4.7, price: 8500 },
 ];
 
 export const patients: Patient[] = [
@@ -69,6 +134,11 @@ export const patients: Patient[] = [
   { id: 'p4', fullName: 'Жумабеков Арман Талгатович', birthDate: '2001-06-11', gender: 'M', iin: '010611500321', phone: '+7 707 444 55 66', bloodType: 'A(II) Rh-', allergies: [], chronic: [], surgeries: [] },
   { id: 'p5', fullName: 'Ибраева Сауле Кенжебековна', birthDate: '1957-02-08', gender: 'F', iin: '570208400654', phone: '+7 708 555 66 77', bloodType: 'AB(IV) Rh+', allergies: ['Аспирин'], chronic: ['ИБС, стенокардия напряжения', 'Хронический гастрит'], surgeries: ['Холецистэктомия (2015)'], attachedClinicId: 'c1' },
   { id: 'p6', fullName: 'Сапаров Ерлан Маратович', birthDate: '1986-03-30', gender: 'M', iin: '860330300987', phone: '+7 701 999 00 11', bloodType: 'O(I) Rh+', allergies: [], chronic: [], surgeries: [], attachedClinicId: 'c1' },
+  { id: 'p7', fullName: 'Мукашев Тимур Асылбекович', birthDate: '1979-10-21', gender: 'M', iin: '791021300852', phone: '+7 701 666 77 88', bloodType: 'A(II) Rh+', allergies: [], chronic: [], surgeries: [], attachedClinicId: 'c11' },
+  // Без учётных записей: на них держится история приёмов для статистики администратора
+  { id: 'p8', fullName: 'Тестова Анна Демоевна', birthDate: '1988-05-14', gender: 'F', iin: '880514400111', phone: '+7 700 000 80 08', allergies: [], chronic: [], surgeries: [] },
+  { id: 'p9', fullName: 'Примеров Олег Демоевич', birthDate: '1975-11-03', gender: 'M', iin: '751103300222', phone: '+7 700 000 80 09', allergies: [], chronic: [], surgeries: [] },
+  { id: 'p10', fullName: 'Үлгібаева Жанна Демоқызы', birthDate: '1996-01-27', gender: 'F', iin: '960127400333', phone: '+7 700 000 80 10', allergies: [], chronic: [], surgeries: [] },
 ];
 
 export const users: User[] = [

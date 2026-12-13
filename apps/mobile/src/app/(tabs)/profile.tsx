@@ -15,6 +15,7 @@ export default function Profile() {
       {p?.allergies?.length ? <Txt weight="700" style={{ marginTop: 6 }}>⚠ {t('allergy')}: {p.allergies.join(', ')}</Txt> : null}
       <Txt style={{ marginBottom: 16 }} muted>{profile.data?.attachedClinic ? `${t('attachment')}: ${profile.data.attachedClinic.name}` : ''}</Txt>
       <Row icon="settings-outline" title={t('settings')} subtitle={`${t('simpleMode')}, ${t('language')}, ${t('theme')}`} onPress={() => router.push('/settings')} />
+      <Row icon="medkit-outline" title={t('myDoctors')} onPress={() => router.push('/doctors')} />
       <Row icon="people-outline" title={t('relatives')} onPress={() => router.push('/relatives')} />
       <Row icon="notifications-outline" title={t('notifications')} onPress={() => router.push('/notifications')} />
       <Row icon="call-outline" title={t('contactClinic')} onPress={() => router.push('/contact')} />
