@@ -17,7 +17,8 @@ export default function Facilities() {
   const label = { hospital: t('kindHospital'), polyclinic: t('kindPolyclinic'), center: t('kindCenter'), emergency: t('kindEmergency'), private: t('kindPrivate') };
   const list = q.data?.filter((f) => !kind || f.kind === kind).sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind));
   return (
-    <Screen title={`${t('facilities')}: ${city}`}>
+    <Screen title={t('facilities')}>
+      <Txt size={20} weight="800">{city}</Txt>
       <Txt muted style={{ marginBottom: 10 }}>{t('facilitiesHint')}</Txt>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
         {KINDS.map((k) => <Chip key={k} label={label[k]} active={kind === k} onPress={() => setKind(kind === k ? null : k)} />)}
@@ -27,7 +28,7 @@ export default function Facilities() {
           <Txt size={18} weight="800">{f.name}</Txt>
           <Txt>{f.address}</Txt>
           <View style={{ marginTop: 8 }}><Badge label={t('noOnlineBooking')} icon="information-circle-outline" /></View>
-          {f.phones.map((p: string) => <Btn key={p} title={`${t('call')}: ${p}`} icon="call-outline" variant="outline" style={{ marginTop: 10 }} onPress={() => Linking.openURL(`tel:${p.replace(/[^\d+]/g, '')}`)} />)}
+          {f.phones.map((p: string) => <Btn key={p} title={`${t('call')}: ${p.replace(/-/g, '\u2011').replace(/ /g, '\u00a0')}`} icon="call-outline" variant="outline" style={{ marginTop: 10 }} onPress={() => Linking.openURL(`tel:${p.replace(/[^\d+]/g, '')}`)} />)}
           <Btn title={t('route')} icon="navigate-outline" variant="ghost" onPress={() => openRoute({ ...f, address: `${f.city}, ${f.address}` })} />
         </Card>
       )) : <Empty text={t('noFacilities')} icon="business-outline" />}
