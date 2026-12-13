@@ -5,6 +5,7 @@ import { AccessService } from '../common/access.service.ts';
 import { AuditService } from '../common/audit.service.ts';
 import { NotificationsService } from '../common/notifications.service.ts';
 import { PrismaService } from '../common/prisma.service.ts';
+import type { Prisma } from '../generated/prisma/client.ts';
 import { EventsService } from '../events/events.service.ts';
 import { SyncWorker } from '../integration/sync.worker.ts';
 
@@ -36,35 +37,51 @@ export class ClinicalService {
   ) {}
 
   /** Электронная медицинская карта — всё в одном ответе, чтобы врач не ходил по десяткам экранов */
-  async ehr(u: AuthUser, patientId: string) {
+  async ehr(u: AuthUser, patientId: string, clinicId?: string) {
     await this.access.assert(u, patientId, 'full', 'ehr.view');
+    const ids = await this.access.visibleBranchIds(u, patientId, clinicId);
+    if (ids && !ids.length) throw new ForbiddenException('В этой клинике вы не принимаете этого пациента');
+    const inClinic = ids ? { branchId: { in: ids } } : {};
     const [patient, visits, labs, prescriptions, documents, appointments] = await Promise.all([
       this.prisma.patient.findUnique({ where: { id: patientId } }),
-      this.prisma.visit.findMany({ where: { patientId, status: { not: 'DRAFT' } }, orderBy: { date: 'desc' } }),
-      this.prisma.labResult.findMany({ where: { patientId }, orderBy: { date: 'desc' } }),
-      this.prisma.prescription.findMany({ where: { patientId }, orderBy: { startDate: 'desc' } }),
+      this.prisma.visit.findMany({ where: { patientId, ...inClinic, status: { not: 'DRAFT' } }, orderBy: { date: 'desc' } }),
+      this.prisma.labResult.findMany({ where: { patientId, ...inClinic }, orderBy: { date: 'desc' } }),
+      this.prisma.prescription.findMany({ where: { patientId, ...(ids ? { visit: inClinic } : {}) }, orderBy: { startDate: 'desc' }, include: { visit: { select: { branchId: true } } } }),
       // Тело документа не передаём — загружается по запросу
       this.prisma.document.findMany({
-        where: { patientId },
+        // Без филиала — документы, которые загрузил сам пациент
+        where: { patientId, ...(ids ? { OR: [inClinic, { branchId: null }] } : {}) },
         orderBy: { date: 'desc' },
         select: { id: true, type: true, title: true, date: true, issuedBy: true, sizeKb: true, signed: true, shareWithRelatives: true, branchId: true },
       }),
       this.prisma.appointment.findMany({
-        where: { patientId },
+        where: { patientId, ...inClinic },
         orderBy: { start: 'desc' },
-        include: { doctor: { include: { specialty: true } }, branch: { include: { clinic: { select: { name: true } } } } },
+        include: { doctor: { include: { specialty: true } }, branch: { include: { clinic: { select: { id: true, name: true } } } } },
         take: 50,
       }),
     ]);
     if (!patient) throw new NotFoundException();
     const doctorIds = [...new Set(visits.map((v) => v.doctorId))];
     const doctors = await this.prisma.doctor.findMany({ where: { id: { in: doctorIds } }, include: { specialty: true } });
-    return { patient, visits, labs, prescriptions, documents, appointments, doctors };
+    const used = [...visits, ...labs, ...documents, ...appointments].flatMap((x) => x.branchId ?? []);
+    const branches = await this.prisma.branch.findMany({ where: { id: { in: used } }, select: { id: true, name: true, clinic: { select: { id: true, name: true } } } });
+    return { patient, visits, labs, prescriptions, documents, appointments, doctors, branches };
   }
 
   async history(u: AuthUser, patientId: string) {
     await this.access.assert(u, patientId, 'full', 'ehr.history');
-    const revs = await this.prisma.clinicalRevision.findMany({ where: { patientId }, orderBy: { createdAt: 'desc' }, take: 100 });
+    const ids = await this.access.visibleBranchIds(u, patientId);
+    const where: Prisma.ClinicalRevisionWhereInput = { patientId };
+    if (ids) {
+      const [visits, rx, docs] = await Promise.all([
+        this.prisma.visit.findMany({ where: { patientId, branchId: { in: ids } }, select: { id: true } }),
+        this.prisma.prescription.findMany({ where: { patientId, visit: { branchId: { in: ids } } }, select: { id: true } }),
+        this.prisma.document.findMany({ where: { patientId, OR: [{ branchId: { in: ids } }, { branchId: null }] }, select: { id: true } }),
+      ]);
+      where.entityId = { in: [...visits, ...rx, ...docs].map((x) => x.id) };
+    }
+    const revs = await this.prisma.clinicalRevision.findMany({ where, orderBy: { createdAt: 'desc' }, take: 100 });
     const authors = await this.prisma.user.findMany({ where: { id: { in: revs.map((r) => r.authorId) } }, select: { id: true, fullName: true, role: true } });
     return revs.map((r) => ({ ...r, author: authors.find((a) => a.id === r.authorId) }));
   }
@@ -73,9 +90,11 @@ export class ClinicalService {
     const l = await this.prisma.labResult.findUnique({ where: { id } });
     if (!l) throw new NotFoundException();
     await this.access.assert(u, l.patientId, 'full', 'lab.view');
+    await this.access.assertBranch(u, l.patientId, l.branchId, 'lab.view');
+    const ids = await this.access.visibleBranchIds(u, l.patientId);
     // Предыдущий результат того же анализа — для динамики
     const previous = await this.prisma.labResult.findFirst({
-      where: { patientId: l.patientId, title: l.title, status: 'READY', date: { lt: l.date } },
+      where: { patientId: l.patientId, title: l.title, status: 'READY', date: { lt: l.date }, ...(ids ? { branchId: { in: ids } } : {}) },
       orderBy: { date: 'desc' },
     });
     return { ...l, previous };
@@ -88,6 +107,7 @@ export class ClinicalService {
     const shared = d.shareWithRelatives && (await this.access.can(u, d.patientId, 'shared_documents'));
     await this.audit.log(u, 'document.view', { entity: 'Document', entityId: id, patientId: d.patientId, result: full || shared ? 'ok' : 'denied' });
     if (!full && !shared) throw new ForbiddenException('Нет доступа к документу');
+    await this.access.assertBranch(u, d.patientId, d.branchId, 'document.view');
     return d;
   }
 
@@ -222,6 +242,7 @@ export class ClinicalService {
     if (!v) throw new NotFoundException();
     if (v.status === 'DRAFT' && v.doctorId !== u.doctorId) throw new NotFoundException();
     await this.access.assert(u, v.patientId, 'full', 'visit.view');
+    await this.access.assertBranch(u, v.patientId, v.branchId, 'visit.view');
     const doctor = await this.prisma.doctor.findUnique({ where: { id: v.doctorId }, include: { specialty: true } });
     const branch = await this.prisma.branch.findUnique({ where: { id: v.branchId }, include: { clinic: true } });
     return { ...v, doctor, branch };
@@ -232,10 +253,10 @@ export class ClinicalService {
     return this.prisma.visit.findUnique({ where: { appointmentId } });
   }
 
-  async doctorPatients(u: AuthUser, q?: string) {
+  async doctorPatients(u: AuthUser, q?: string, clinicId?: string) {
     return this.prisma.patient.findMany({
       where: {
-        appointments: { some: { doctorId: u.doctorId!, status: { not: 'CANCELLED' } } },
+        appointments: { some: { doctorId: u.doctorId!, status: { not: 'CANCELLED' }, branch: { clinicId } } },
         ...(q ? { OR: [{ fullName: { contains: q, mode: 'insensitive' } }, { iin: { startsWith: q } }] } : {}),
       },
       select: { id: true, fullName: true, birthDate: true, gender: true, iin: true, chronic: true, allergies: true },

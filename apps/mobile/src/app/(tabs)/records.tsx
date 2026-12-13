@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { ClinicFilter } from '../../components/clinic';
 import { Badge, Btn, CacheNote, Card, Empty, ErrorView, Loading, Row, Screen, Segmented, Txt } from '../../components/ui';
 import { useApi, useApp } from '../../lib/app';
 import { fmtDate } from '../../lib/format';
@@ -16,7 +17,17 @@ export default function Records() {
     if (params.tab) setTab(params.tab);
   }, [params.tab]);
   const q = useApi<any>(user?.patientId ? `/patients/${user.patientId}/ehr` : null, 'ehr');
-  const d = q.data;
+  const [clinic, setClinic] = useState('');
+  const branch = (id?: string | null) => q.data?.branches?.find((b: any) => b.id === id);
+  const place = (id?: string | null) => (branch(id) ? `\n${branch(id).clinic.name}, ${branch(id).name}` : '');
+  const inClinic = (id?: string | null) => !clinic || branch(id)?.clinic.id === clinic;
+  const d = q.data && {
+    ...q.data,
+    labs: q.data.labs.filter((x: any) => inClinic(x.branchId)),
+    visits: q.data.visits.filter((x: any) => inClinic(x.branchId)),
+    documents: q.data.documents.filter((x: any) => inClinic(x.branchId)),
+    prescriptions: q.data.prescriptions.filter((x: any) => inClinic(x.visit?.branchId)),
+  };
   const L = settings.lang;
   const doctor = (id: string) => d?.doctors.find((x: any) => x.id === id);
   const statusLabel = (s: string) => (s === 'READY' ? t('ready') : s === 'IN_PROGRESS' ? t('inWork') : t('ordered'));
@@ -28,7 +39,7 @@ export default function Records() {
         icon={l.category === 'lab' ? 'flask-outline' : 'pulse-outline'}
         tone={abn.length ? 'danger' : l.status === 'READY' ? 'success' : 'warning'}
         title={l.title}
-        subtitle={`${fmtDate(l.date, L)}${abn.length ? ` · ${abn.map((v: any) => `${v.name} ${v.flag === 'high' ? '↑' : '↓'}`).join(', ')}` : ''}`}
+        subtitle={`${fmtDate(l.date, L)}${abn.length ? ` · ${abn.map((v: any) => `${v.name} ${v.flag === 'high' ? '↑' : '↓'}`).join(', ')}` : ''}${place(l.branchId)}`}
         right={<Badge label={statusLabel(l.status)} tone={l.status === 'READY' ? (abn.length ? 'danger' : 'success') : 'warning'} />}
         onPress={() => router.push({ pathname: '/lab/[id]', params: { id: l.id } })}
       />
@@ -50,7 +61,7 @@ export default function Records() {
               key={doc.id}
               icon={doc.type === 'external' ? 'attach-outline' : 'document-text-outline'}
               title={doc.title}
-              subtitle={`${fmtDate(doc.date, L)} · ${doc.issuedBy} · ${doc.sizeKb >= 1024 ? `${(doc.sizeKb / 1024).toFixed(1)} МБ` : `${doc.sizeKb} КБ`}`}
+              subtitle={`${fmtDate(doc.date, L)} · ${doc.issuedBy} · ${doc.sizeKb >= 1024 ? `${(doc.sizeKb / 1024).toFixed(1)} МБ` : `${doc.sizeKb} КБ`}${place(doc.branchId)}`}
               onPress={() => router.push({ pathname: '/document/[id]', params: { id: doc.id } })}
             />
           ))}
@@ -62,13 +73,13 @@ export default function Records() {
           <Badge label={p.status === 'active' ? t('active') : t('finished')} tone={p.status === 'active' ? 'success' : 'neutral'} icon={p.status === 'active' ? 'checkmark-circle-outline' : 'checkmark-done-outline'} />
           <Txt size={18} weight="800" style={{ marginTop: 6 }}>{p.drug}</Txt>
           <Txt>{p.dosage} — {p.schedule}</Txt>
-          <Txt muted size={14}>{fmtDate(p.startDate, L)} · {t('course')} {p.durationDays} {t('days')}</Txt>
+          <Txt muted size={14}>{fmtDate(p.startDate, L)} · {t('course')} {p.durationDays} {t('days')}{place(p.visit?.branchId)}</Txt>
           {p.note ? <Txt size={14} weight="600" style={{ marginTop: 4 }}>⚠ {p.note}</Txt> : null}
         </Card>
       )) : <Empty text="—" icon="medkit-outline" />;
     if (tab === 'visits')
       content = d.visits.length ? d.visits.slice(0, limit).map((v: any) => (
-        <Row key={v.id} icon="medical-outline" title={`${v.diagnosisName}`} subtitle={`${fmtDate(v.date, L)} · ${doctor(v.doctorId)?.specialty?.name ?? ''} ${doctor(v.doctorId)?.fullName ?? ''}`} onPress={() => router.push({ pathname: '/visit/[id]', params: { id: v.id } })} />
+        <Row key={v.id} icon="medical-outline" title={`${v.diagnosisName}`} subtitle={`${fmtDate(v.date, L)} · ${doctor(v.doctorId)?.specialty?.name ?? ''} ${doctor(v.doctorId)?.fullName ?? ''}${place(v.branchId)}`} onPress={() => router.push({ pathname: '/visit/[id]', params: { id: v.id } })} />
       )) : <Empty text="—" icon="medical-outline" />;
   }
   const total = d ? ({ labs: d.labs.filter((l: any) => l.category === 'lab').length, exams: d.labs.filter((l: any) => l.category !== 'lab').length, docs: d.documents.length, rx: d.prescriptions.length, visits: d.visits.length } as const)[tab] : 0;
@@ -86,6 +97,7 @@ export default function Records() {
           { value: 'visits', label: t('visits') },
         ]}
       />
+      <ClinicFilter clinics={(q.data?.branches ?? []).map((b: any) => b.clinic)} value={clinic} onChange={(v) => { setClinic(v); setLimit(PAGE); }} />
       <CacheNote at={q.fromCache ? q.at : undefined} />
       {q.loading && !d ? <Loading /> : q.error && !d ? <ErrorView error={q.error} onRetry={q.refetch} /> : content}
       {total > limit ? <Btn title={`Показать ещё (${total - limit})`} variant="outline" onPress={() => setLimit(limit + PAGE)} /> : null}

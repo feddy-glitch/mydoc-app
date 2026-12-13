@@ -62,6 +62,25 @@ export class AccessService {
     }
   }
 
+  /**
+   * Филиалы, данные которых врач видит у этого пациента: только клиники, где он сам его принимает.
+   * null — ограничения нет (пациент смотрит свою карту целиком).
+   */
+  async visibleBranchIds(u: AuthUser, patientId: string, clinicId?: string): Promise<string[] | null> {
+    if (u.role !== 'DOCTOR') return null;
+    const treats = { patientId, doctorId: u.doctorId!, status: { not: 'CANCELLED' as const } };
+    const rows = await this.prisma.branch.findMany({ where: { clinicId, clinic: { branches: { some: { appointments: { some: treats } } } } }, select: { id: true } });
+    return rows.map((b) => b.id);
+  }
+
+  /** Отказ с записью в журнал, если данные относятся к клинике, недоступной врачу */
+  async assertBranch(u: AuthUser, patientId: string, branchId: string | null, action: string) {
+    const ids = branchId ? await this.visibleBranchIds(u, patientId) : null;
+    if (!ids || ids.includes(branchId!)) return;
+    await this.audit.log(u, action, { entity: 'Patient', entityId: patientId, patientId, result: 'denied', meta: { branchId } });
+    throw new ForbiddenException('Это данные другой клиники');
+  }
+
   async assert(u: AuthUser, patientId: string, scope: PatientScope, action: string) {
     const ok = await this.can(u, patientId, scope);
     await this.audit.log(u, action, { entity: 'Patient', entityId: patientId, patientId, result: ok ? 'ok' : 'denied', meta: { scope } });

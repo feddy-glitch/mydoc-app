@@ -67,6 +67,12 @@ async function main() {
         await prisma.scheduleRule.create({ data: { doctorId: d.id, branchId: branchIds[0], roomId: `${branchIds[0]}-r${roomNo}`, weekday: wd, startMinute: s, endMinute: e } });
       }
     }
+    // Третий филиал (другая клиника): Пн, Ср, Пт вечером
+    if (branchIds[2]) {
+      for (const wd of [1, 3, 5]) {
+        await prisma.scheduleRule.create({ data: { doctorId: d.id, branchId: branchIds[2], roomId: `${branchIds[2]}-r${roomNo}`, weekday: wd, startMinute: 1080, endMinute: 1200 } });
+      }
+    }
     const satBranch = branchIds[1] ?? branchIds[0];
     await prisma.scheduleRule.create({ data: { doctorId: d.id, branchId: satBranch, roomId: `${satBranch}-r${roomNo}`, weekday: 6, startMinute: 600, endMinute: 840 } });
     // Врач принимает пациентов и во втором филиале по вторникам/четвергам вечером

@@ -246,18 +246,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
 /** Загрузка данных: обновляется после событий синхронизации; при офлайне — из зашифрованного кэша */
 export function useApi<T>(path: string | null, cacheKey?: string) {
   const { revision } = useApp();
-  const [state, setState] = useState<{ data?: T; loading: boolean; error?: string; fromCache?: boolean; at?: number }>({ loading: true });
+  const [state, setState] = useState<{ data?: T; loading: boolean; error?: string; fromCache?: boolean; at?: number; key?: string }>({ loading: true });
   const [tick, setTick] = useState(0);
   useEffect(() => {
     if (!path) return;
     let alive = true;
-    setState((s) => ({ ...s, loading: true }));
+    // Другой набор данных (клиника, пациент, день): старый не показываем, даже пока грузится новый
+    setState((s) => (s.key === cacheKey ? { ...s, loading: true } : { loading: true, key: cacheKey }));
     get<T>(path, cacheKey)
-      .then((r) => alive && setState({ data: r.data, loading: false, fromCache: r.fromCache, at: r.at }))
+      .then((r) => alive && setState({ data: r.data, loading: false, fromCache: r.fromCache, at: r.at, key: cacheKey }))
       .catch((e: Error) => alive && setState((s) => ({ ...s, loading: false, error: e.message })));
     return () => {
       alive = false;
     };
   }, [path, cacheKey, revision, tick]);
-  return { ...state, refetch: () => setTick((x) => x + 1) };
+  const shown = state.key === cacheKey ? state : { loading: true };
+  return { ...(shown as typeof state), refetch: () => setTick((x) => x + 1) };
 }

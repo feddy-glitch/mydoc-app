@@ -167,12 +167,13 @@ export class AppointmentsService {
   }
 
   /** Расписание врача: день / неделя / месяц */
-  async doctorSchedule(u: AuthUser, from: string, to: string, branchId?: string, doctorId?: string) {
+  async doctorSchedule(u: AuthUser, from: string, to: string, branchId?: string, doctorId?: string, clinicId?: string) {
     const docId = u.role === 'DOCTOR' ? u.doctorId! : doctorId;
     if (!docId) throw new BadRequestException('doctorId обязателен');
     const where: any = { doctorId: docId, start: { gte: new Date(from), lt: new Date(to) } };
     if (branchId) where.branchId = branchId;
-    if (u.role === 'REGISTRAR' || u.role === 'ADMIN') where.branch = { clinicId: u.clinicId ?? undefined };
+    if (clinicId) where.branch = { clinicId };
+    if (u.role === 'REGISTRAR' || u.role === 'ADMIN') where.branch = { clinicId: u.clinicId ?? clinicId };
     const rows = await this.prisma.appointment.findMany({
       where,
       include: {

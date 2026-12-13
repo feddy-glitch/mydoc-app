@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { StaffClinicPicker, useStaffClinic } from '../../../components/clinic';
 import { Badge, CacheNote, Card, ErrorView, H2, Loading, Row, Screen, Txt } from '../../../components/ui';
 import { useApi, useApp } from '../../../lib/app';
 import { age, fmtDate } from '../../../lib/format';
@@ -9,15 +10,17 @@ const ARROW: Record<string, string> = { high: ' ↑', low: ' ↓' };
 export default function StaffPatient() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { c } = useApp();
-  const q = useApi<any>(`/patients/${id}/ehr`, `staff.ehr.${id}`);
+  const { clinic, list } = useStaffClinic();
+  const q = useApi<any>(clinic ? `/patients/${id}/ehr?clinicId=${clinic.id}` : null, `staff.ehr.${clinic?.id}.${id}`);
   const e = q.data;
-  if (!e) return <Screen title="Карта пациента">{q.loading ? <Loading /> : <ErrorView error={q.error ?? '—'} onRetry={q.refetch} />}</Screen>;
+  if (!e) return <Screen title="Карта пациента"><StaffClinicPicker />{q.loading ? <Loading /> : <ErrorView error={q.error ?? '—'} onRetry={q.refetch} />}</Screen>;
   const p = e.patient;
   const titles: string[] = [...new Set<string>(e.labs.map((l: any) => l.title))];
   const active = e.prescriptions.filter((x: any) => x.status === 'active');
   const none = (text: string) => <Txt muted>{text}</Txt>;
   return (
     <Screen title={p.fullName}>
+      <StaffClinicPicker />
       <CacheNote at={q.fromCache ? q.at : undefined} />
       <Txt muted style={{ marginBottom: 10 }}>Возраст: {age(p.birthDate)} · {p.gender === 'F' ? 'жен.' : 'муж.'}{p.bloodType ? ` · ${p.bloodType}` : ''} · {p.phone}</Txt>
       <Card style={p.allergies.length ? { backgroundColor: c.dangerSoft, borderColor: c.danger } : undefined}>
@@ -25,6 +28,8 @@ export default function StaffPatient() {
         <Txt weight="700" style={{ marginTop: 6 }}>Хронические: {p.chronic.join(', ') || 'нет'}</Txt>
         {p.surgeries.length ? <Txt style={{ marginTop: 6 }}>Операции: {p.surgeries.join(', ')}</Txt> : null}
       </Card>
+
+      <Txt muted>Показаны только данные этой клиники: {clinic?.name}.{list.length > 1 ? ' Другую вашу клинику выберите выше.' : ''}</Txt>
 
       <H2>Анализы и динамика</H2>
       {titles.length ? titles.map((title) => {

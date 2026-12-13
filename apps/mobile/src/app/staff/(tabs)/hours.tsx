@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
+import { StaffClinicPicker, useStaffClinic } from '../../../components/clinic';
 import { Badge, Btn, Card, ErrorView, Loading, Screen, Txt } from '../../../components/ui';
 import { send } from '../../../lib/api';
 import { useApi, useApp } from '../../../lib/app';
@@ -10,7 +11,8 @@ const STEP = 30;
 /** Рабочие часы врача. Подписчики графика получают уведомление об изменении */
 export default function StaffHours() {
   const { c, invalidate } = useApp();
-  const q = useApi<any[]>('/doctor/schedule-rules');
+  const { clinic, ...cl } = useStaffClinic();
+  const q = useApi<any[]>(clinic ? `/doctor/schedule-rules?clinicId=${clinic.id}` : null, `staff.hours.${clinic?.id}`);
   const [edit, setEdit] = useState<{ id: string; startMinute: number; endMinute: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -45,9 +47,10 @@ export default function StaffHours() {
 
   return (
     <Screen title="Мои часы" back={false}>
+      <StaffClinicPicker />
       <Txt muted style={{ marginBottom: 10 }}>Свободное время у пациентов меняется сразу, а подписчики вашего графика получают уведомление. Уже созданные записи не удаляются.</Txt>
       {err ? <ErrorView error={err} /> : null}
-      {!q.data ? (q.loading ? <Loading /> : <ErrorView error={q.error ?? '—'} onRetry={q.refetch} />) : q.data.map((r) => (
+      {!q.data ? (cl.error && !clinic ? <ErrorView error={cl.error} onRetry={cl.refetch} /> : q.loading ? <Loading /> : <ErrorView error={q.error ?? '—'} onRetry={q.refetch} />) : q.data.map((r) => (
         <Card key={r.id} style={edit?.id === r.id ? { borderColor: c.primary, borderWidth: 2 } : undefined}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
             <Txt size={18} weight="800">{fmtWeekday(r.weekday)}</Txt>

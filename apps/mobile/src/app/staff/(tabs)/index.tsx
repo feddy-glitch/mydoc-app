@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { SlotPicker } from '../../../components/booking';
+import { StaffClinicPicker, useStaffClinic } from '../../../components/clinic';
 import { Badge, Btn, CacheNote, Card, Confirm, Empty, ErrorView, H2, Loading, Screen, Segmented, Txt } from '../../../components/ui';
 import { send } from '../../../lib/api';
 import { useApi, useApp } from '../../../lib/app';
@@ -23,7 +24,8 @@ export default function StaffSchedule() {
 
   const from = mode === 'week' ? monday(date) : date;
   const days = mode === 'week' ? 7 : 1;
-  const q = useApi<any[]>(`/appointments/schedule?from=${iso(from)}&to=${iso(addDays(from, days))}`, `staff.schedule.${mode}.${from}`);
+  const { clinic, ...cl } = useStaffClinic();
+  const q = useApi<any[]>(clinic ? `/appointments/schedule?clinicId=${clinic.id}&from=${iso(from)}&to=${iso(addDays(from, days))}` : null, `staff.schedule.${clinic?.id}.${mode}.${from}`);
 
   // Действия врача не ставятся в офлайн-очередь: статус меняется только после ответа сервера
   const act = async (path: string, body: object, then?: () => void) => {
@@ -81,6 +83,7 @@ export default function StaffSchedule() {
         <Btn title="Настройки" variant="ghost" icon="settings-outline" onPress={() => router.push('/settings')} />
         <Btn title="Выйти" variant="ghost" icon="log-out-outline" color={c.danger} onPress={() => setAsk({ text: 'Выйти из аккаунта врача? Данные пациентов на телефоне будут удалены.', yes: 'Выйти', danger: true, run: async () => { setAsk(null); await logout(); router.replace('/login'); } })} />
       </View>
+      <StaffClinicPicker />
       <Segmented value={mode} onChange={setMode} options={[{ value: 'day', label: 'День' }, { value: 'week', label: 'Неделя' }]} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Btn title="←" variant="outline" onPress={() => setDate(addDays(date, -days))} />
@@ -89,7 +92,7 @@ export default function StaffSchedule() {
       </View>
       <CacheNote at={q.fromCache ? q.at : undefined} />
       {err ? <ErrorView error={err} /> : null}
-      {!q.data ? (q.loading ? <Loading /> : <ErrorView error={q.error ?? '—'} onRetry={q.refetch} />) : Array.from({ length: days }, (_, i) => addDays(from, i)).map((d) => {
+      {!q.data ? (cl.error && !clinic ? <ErrorView error={cl.error} onRetry={cl.refetch} /> : q.loading ? <Loading /> : <ErrorView error={q.error ?? '—'} onRetry={q.refetch} />) : Array.from({ length: days }, (_, i) => addDays(from, i)).map((d) => {
         const rows = q.data!.filter((a) => kzDate(new Date(a.start)) === d);
         return (
           <View key={d}>

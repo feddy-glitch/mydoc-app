@@ -575,6 +575,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "clinicId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -853,6 +861,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "clinicId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -865,7 +881,7 @@
             "bearer": []
           }
         ],
-        "summary": "Электронная медицинская карта (проверка прав + аудит)",
+        "summary": "Электронная медицинская карта (проверка прав + аудит). Врач видит только клиники, где сам принимает пациента",
         "tags": [
           "clinical"
         ]
@@ -935,7 +951,15 @@
         "parameters": [
           {
             "name": "q",
-            "required": true,
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "clinicId",
+            "required": false,
             "in": "query",
             "schema": {
               "type": "string"
@@ -1819,10 +1843,39 @@
         ]
       }
     },
+    "/api/v1/doctor/clinics": {
+      "get": {
+        "operationId": "DoctorController_clinics",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Клиники, где работает врач, и его филиалы в них",
+        "tags": [
+          "doctor"
+        ]
+      }
+    },
     "/api/v1/doctor/schedule-rules": {
       "get": {
         "operationId": "DoctorController_rules",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "clinicId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""

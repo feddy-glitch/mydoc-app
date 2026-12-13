@@ -1,5 +1,5 @@
 import { Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import type { AuthUser } from '../auth/auth.types.ts';
 import { CurrentUser, Roles } from '../auth/decorators.ts';
@@ -30,9 +30,10 @@ export class ClinicalController {
   constructor(private svc: ClinicalService) {}
 
   @Get('patients/:id/ehr')
-  @ApiOperation({ summary: 'Электронная медицинская карта (проверка прав + аудит)' })
-  ehr(@CurrentUser() u: AuthUser, @Param('id') id: string) {
-    return this.svc.ehr(u, id);
+  @ApiOperation({ summary: 'Электронная медицинская карта (проверка прав + аудит). Врач видит только клиники, где сам принимает пациента' })
+  @ApiQuery({ name: 'clinicId', required: false })
+  ehr(@CurrentUser() u: AuthUser, @Param('id') id: string, @Query('clinicId') clinicId?: string) {
+    return this.svc.ehr(u, id, clinicId || undefined);
   }
 
   @Get('patients/:id/history')
@@ -49,8 +50,10 @@ export class ClinicalController {
 
   @Get('doctor/patients')
   @Roles('DOCTOR')
-  patients(@CurrentUser() u: AuthUser, @Query('q') q?: string) {
-    return this.svc.doctorPatients(u, q);
+  @ApiQuery({ name: 'q', required: false })
+  @ApiQuery({ name: 'clinicId', required: false })
+  patients(@CurrentUser() u: AuthUser, @Query('q') q?: string, @Query('clinicId') clinicId?: string) {
+    return this.svc.doctorPatients(u, q, clinicId || undefined);
   }
 
   @Get('labs/:id')

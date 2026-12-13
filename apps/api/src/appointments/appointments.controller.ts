@@ -39,8 +39,8 @@ export class AppointmentsController {
   @Get('schedule')
   @Roles('DOCTOR', 'REGISTRAR', 'ADMIN')
   @ApiOperation({ summary: 'Расписание врача за период (from/to — ISO)' })
-  schedule(@CurrentUser() u: AuthUser, @Query('from') from: string, @Query('to') to: string, @Query('branchId') branchId?: string, @Query('doctorId') doctorId?: string) {
-    return this.svc.doctorSchedule(u, from, to, branchId, doctorId);
+  schedule(@CurrentUser() u: AuthUser, @Query('from') from: string, @Query('to') to: string, @Query('branchId') branchId?: string, @Query('doctorId') doctorId?: string, @Query('clinicId') clinicId?: string) {
+    return this.svc.doctorSchedule(u, from, to, branchId, doctorId, clinicId || undefined);
   }
 
   @Get(':id')

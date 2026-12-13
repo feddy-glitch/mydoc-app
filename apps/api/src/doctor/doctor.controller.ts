@@ -1,5 +1,5 @@
-import { BadRequestException, Controller, ForbiddenException, Get, Param, Patch } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { BadRequestException, Controller, ForbiddenException, Get, Param, Patch, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import type { AuthUser } from '../auth/auth.types.ts';
 import { CurrentUser, Roles } from '../auth/decorators.ts';
@@ -19,10 +19,18 @@ const RulePatch = z.object({ startMinute: z.number().int().min(0).max(1440).opti
 export class DoctorController {
   constructor(private prisma: PrismaService, private audit: AuditService, private events: EventsService, private follows: FollowsService) {}
 
+  @Get('clinics')
+  @ApiOperation({ summary: 'Клиники, где работает врач, и его филиалы в них' })
+  clinics(@CurrentUser() u: AuthUser) {
+    const mine = { doctors: { some: { doctorId: u.doctorId! } } };
+    return this.prisma.clinic.findMany({ where: { branches: { some: mine } }, select: { id: true, name: true, city: true, branches: { where: mine, select: { id: true, name: true } } }, orderBy: { name: 'asc' } });
+  }
+
   @Get('schedule-rules')
-  rules(@CurrentUser() u: AuthUser) {
+  @ApiQuery({ name: 'clinicId', required: false })
+  rules(@CurrentUser() u: AuthUser, @Query('clinicId') clinicId?: string) {
     return this.prisma.scheduleRule.findMany({
-      where: { doctorId: u.doctorId! },
+      where: { doctorId: u.doctorId!, branch: { clinicId: clinicId || undefined } },
       include: { branch: { select: { name: true } }, room: true },
       orderBy: [{ weekday: 'asc' }, { startMinute: 'asc' }],
     });

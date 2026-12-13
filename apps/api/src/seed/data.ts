@@ -80,7 +80,7 @@ export const specialties: Specialty[] = [
 ];
 
 export const doctors: Doctor[] = [
-  { id: 'd1', fullName: 'Сапаров Ерлан Маратович', specialtyId: 's1', branchIds: ['b1', 'b2'], experienceYears: 12, category: 'Высшая категория', rating: 4.9, price: 9000 },
+  { id: 'd1', fullName: 'Сапаров Ерлан Маратович', specialtyId: 's1', branchIds: ['b1', 'b2', 'b5'], experienceYears: 12, category: 'Высшая категория', rating: 4.9, price: 9000 },
   { id: 'd2', fullName: 'Ахметова Динара Кайратовна', specialtyId: 's2', branchIds: ['b1'], experienceYears: 18, category: 'Высшая категория, к.м.н.', rating: 4.9, price: 14000 },
   { id: 'd3', fullName: 'Ли Сергей Александрович', specialtyId: 's3', branchIds: ['b2'], experienceYears: 9, category: 'Первая категория', rating: 4.6, price: 11000 },
   { id: 'd4', fullName: 'Оспанова Гульнар Ермековна', specialtyId: 's5', branchIds: ['b1', 'b2'], experienceYears: 15, category: 'Высшая категория', rating: 4.8, price: 12000 },
@@ -154,6 +154,10 @@ export const appointments: Appointment[] = [
   { id: 'a3', patientId: 'p1', doctorId: 'd1', branchId: 'b1', clinicId: 'c1', start: dt(0, 11, 30), end: dt(0, 12, 0), status: 'scheduled', reason: 'Результаты анализов, утомляемость' },
   { id: 'a4', patientId: 'p4', doctorId: 'd1', branchId: 'b1', clinicId: 'c1', start: dt(0, 14, 0), end: dt(0, 14, 30), status: 'scheduled', reason: 'Температура, кашель 3 дня' },
   { id: 'a5', patientId: 'p5', doctorId: 'd1', branchId: 'b2', clinicId: 'c1', start: dt(0, 16, 0), end: dt(0, 16, 30), status: 'scheduled', reason: 'Боли в эпигастрии' },
+  // Вторая клиника того же врача: расписание и карта не смешиваются с первой
+  { id: 'a13', patientId: 'p4', doctorId: 'd1', branchId: 'b5', clinicId: 'c3', start: dt(0, 18, 0), end: dt(0, 18, 30), status: 'scheduled', reason: 'Повторный осмотр после ОРВИ' },
+  { id: 'a14', patientId: 'p8', doctorId: 'd1', branchId: 'b5', clinicId: 'c3', start: dt(0, 18, 30), end: dt(0, 19, 0), status: 'scheduled', reason: 'Профилактический осмотр' },
+  { id: 'a15', patientId: 'p4', doctorId: 'd1', branchId: 'b5', clinicId: 'c3', start: dt(-7, 18, 0), end: dt(-7, 18, 30), status: 'completed', visitId: 'v13' },
   // Завтра
   { id: 'a6', patientId: 'p2', doctorId: 'd1', branchId: 'b2', clinicId: 'c1', start: dt(1, 9, 30), end: dt(1, 10, 0), status: 'scheduled', reason: 'Справка 086/у' },
   { id: 'a7', patientId: 'p5', doctorId: 'd1', branchId: 'b2', clinicId: 'c1', start: dt(1, 12, 0), end: dt(1, 12, 30), status: 'scheduled', reason: 'Повторный приём' },
@@ -202,6 +206,12 @@ export const visits: Visit[] = [
     diagnosis: { code: 'I11.9', name: 'Гипертензивная болезнь сердца' },
     recommendations: 'Приём препаратов ежедневно, дневник АД, ограничение соли. Контроль через 2 недели.',
     protocolId: 'pr1',
+  },
+  {
+    id: 'v13', appointmentId: 'a15', patientId: 'p4', doctorId: 'd1', branchId: 'b5', date: dt(-7, 18, 0),
+    complaints: 'Насморк, кашель, t 37.6.', anamnesis: 'Болеет 2 дня.', objective: 'Зев гиперемирован. В лёгких дыхание везикулярное, хрипов нет.',
+    diagnosis: { code: 'J06.9', name: 'Острая инфекция верхних дыхательных путей' },
+    recommendations: 'Обильное питьё, покой. Повторный осмотр через неделю.', protocolId: 'pr2',
   },
   {
     id: 'v11', patientId: 'p3', doctorId: 'd4', branchId: 'b1', date: dt(-60, 9, 0),

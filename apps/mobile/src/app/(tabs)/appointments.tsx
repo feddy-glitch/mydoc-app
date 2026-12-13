@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { AppointmentCard } from '../../components/appointment';
+import { ClinicFilter } from '../../components/clinic';
 import { Badge, Btn, CacheNote, Card, Empty, ErrorView, Loading, Screen, Segmented, Txt } from '../../components/ui';
 import { discardOp } from '../../lib/api';
 import { useApi, useApp } from '../../lib/app';
@@ -13,7 +14,8 @@ export default function Appointments() {
   const [tab, setTab] = useState<'up' | 'past'>('up');
   const [limit, setLimit] = useState(PAGE);
   const q = useApi<any[]>('/appointments/mine', 'appointments');
-  const all = q.data ?? [];
+  const [clinic, setClinic] = useState('');
+  const all = (q.data ?? []).filter((a) => !clinic || a.branch.clinic.id === clinic);
   const list = tab === 'up' ? all.filter(isUpcoming) : all.filter((a) => !isUpcoming(a)).reverse();
   const queued = pending.filter((p) => p.path === '/appointments');
 
@@ -21,6 +23,7 @@ export default function Appointments() {
     <Screen title={t('myAppointments')}>
       <Btn title={t('book')} icon="add" onPress={() => router.push('/book')} style={{ marginBottom: 12 }} />
       <Segmented value={tab} onChange={(v) => { setTab(v); setLimit(PAGE); }} options={[{ value: 'up', label: t('upcoming') }, { value: 'past', label: t('past') }]} />
+      <ClinicFilter clinics={(q.data ?? []).map((a) => a.branch.clinic)} value={clinic} onChange={(v) => { setClinic(v); setLimit(PAGE); }} />
       <CacheNote at={q.fromCache ? q.at : undefined} />
       {tab === 'up' && queued.map((op) => (
         <Card key={op.id}>
