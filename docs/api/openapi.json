@@ -3302,6 +3302,116 @@
           "mydoc"
         ]
       }
+    },
+    "/api/v1/mydoc/appointments": {
+      "get": {
+        "operationId": "MyDocCatalogController_mine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Записи пациента из журнала MyDoc",
+        "tags": [
+          "mydoc"
+        ]
+      },
+      "post": {
+        "operationId": "MyDocCatalogController_book",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "branch": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "service": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "staff": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "date": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "time": {
+                    "type": "string",
+                    "pattern": "^\\d{2}:\\d{2}$"
+                  }
+                },
+                "required": [
+                  "branch",
+                  "service",
+                  "staff",
+                  "date",
+                  "time"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Записать тестового пациента через API MyDoc",
+        "tags": [
+          "mydoc"
+        ]
+      }
+    },
+    "/api/v1/mydoc/appointments/{id}": {
+      "delete": {
+        "operationId": "MyDocCatalogController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Отменить запись в MyDoc, созданную из этого приложения",
+        "tags": [
+          "mydoc"
+        ]
+      }
     }
   },
   "info": {

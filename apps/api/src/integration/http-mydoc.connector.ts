@@ -3,8 +3,8 @@ import type { ConnectorHealth, MyDocConnector } from './mydoc-connector.ts';
 
 /**
  * Integration Mode. Связь с MyDoc проверяется настоящим запросом к API v1.1.
- * Отправка записей пока не включена: нужны соответствие наших врачей, услуг и пациентов
- * идентификаторам MyDoc и подтверждение, что среда тестовая. Метода для сохранения
+ * Запись в клиники MyDoc идёт отдельно (mydoc-catalog.controller.ts). Записи демо-клиник сюда
+ * не отправляются: их врачей, услуг и пациентов в MyDoc нет. Метода для сохранения
  * протокола приёма в API v1.1 нет. До этого события остаются в очереди (см. docs/integration.md).
  */
 export class HttpMyDocConnector implements MyDocConnector {

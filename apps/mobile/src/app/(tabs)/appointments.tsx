@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { MyDocAppointments } from '../../components/mydoc';
 import { AppointmentCard } from '../../components/appointment';
 import { ClinicFilter } from '../../components/clinic';
 import { Badge, Btn, CacheNote, Card, Empty, ErrorView, Loading, Screen, Segmented, Txt } from '../../components/ui';
@@ -33,6 +34,7 @@ export default function Appointments() {
           <Btn title={t('cancel')} variant="ghost" onPress={() => discardOp(op.id)} />
         </Card>
       ))}
+      {tab === 'up' ? <MyDocAppointments /> : null}
       {q.loading && !q.data ? <Loading /> : q.error && !q.data ? <ErrorView error={q.error} onRetry={q.refetch} /> : list.length ? (
         <>
           {list.slice(0, limit).map((a) => <AppointmentCard key={a.id} a={a} />)}
