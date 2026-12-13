@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { Badge, Btn, Chip, Confirm, Empty, ErrorView, H2, Loading, Row, Screen, Txt } from '../components/ui';
 import { send } from '../lib/api';
 import { useApi, useApp } from '../lib/app';
@@ -45,20 +45,24 @@ export default function MyDocCatalog() {
       <Confirm visible={!!time} text={`${t('confirmBooking')}: ${staff?.fullname}, ${d?.date ? fmtDay(`${d.date}T00:00:00+05:00`, settings.lang) : ''}, ${time}`} yes={t('confirmBooking')} no={t('back')} onYes={book} onNo={() => setTime(null)} />
       <View style={{ marginBottom: 8 }}><Badge label={t('mydocSource')} tone="info" icon="cloud-outline" /></View>
       <Txt muted style={{ marginBottom: 10 }}>{t(status.data?.canBook ? 'mydocCanBook' : 'mydocReadOnly')}</Txt>
-      {note ? <Txt weight="700" color={note.ok ? c.success : c.danger} style={{ marginBottom: 10 }}>{note.text}</Txt> : null}
-      {note?.ok ? <Btn title={t('myAppointments')} variant="outline" onPress={() => router.replace('/(tabs)/appointments')} /> : null}
       {branch ? (
         <>
           <Txt weight="700">{[branch.name, service?.name, staff?.fullname].filter(Boolean).join(' · ')}</Txt>
           <Btn title={t('back')} variant="ghost" icon="chevron-back" onPress={back} />
         </>
       ) : null}
-      {q.error && !d ? <ErrorView error={q.error} onRetry={q.refetch} /> : !d ? <Loading /> : step === 'day' ? (
+      {q.error && !d ? <ErrorView error={q.error} onRetry={q.refetch} /> : note?.ok ? (
         <>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {d.available_dates.map((x: string) => <Chip key={x} label={fmtDay(`${x}T00:00:00+05:00`, settings.lang)} active={x === d.date} onPress={() => setDate(x)} />)}
-          </View>
+          {note ? <Txt weight="700" color={note.ok ? c.success : c.danger} style={{ marginBottom: 10 }}>{note.text}</Txt> : null}
+          <Btn title={t('myAppointments')} variant="outline" onPress={() => router.replace('/(tabs)/appointments')} />
+        </>
+      ) : !d ? <Loading /> : step === 'day' ? (
+        <>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
+            {d.available_dates.map((x: string) => <Chip key={x} label={fmtDay(`${x}T00:00:00+05:00`, settings.lang)} active={x === d.date} onPress={() => (setNote(null), setDate(x))} />)}
+          </ScrollView>
           <H2>{t('mydocFree')}</H2>
+          {note ? <Txt weight="700" color={note.ok ? c.success : c.danger} style={{ marginBottom: 10 }}>{note.text}</Txt> : null}
           {busy ? <Loading /> : d.times.length ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {d.times.map((x: string) => <Chip key={x} label={x} active={false} onPress={() => status.data?.canBook && setTime(x)} />)}

@@ -3,7 +3,7 @@
     powershell -ExecutionPolicy Bypass -File .\start-demo.ps1          обычный запуск
     powershell -ExecutionPolicy Bypass -File .\start-demo.ps1 -Seed    плюс заново заполнить базу (изменения демо-данных пропадут)
     powershell -ExecutionPolicy Bypass -File .\start-demo.ps1 -Public  открыть сервер и приложение всему интернету через Cloudflare quick tunnel
-  -Public: по ссылке войти под демо-учётками сможет любой. Нужен cloudflared. Этот режим ещё не проверялся.
+  -Public: по ссылке войти под демо-учётками сможет любой. Нужен cloudflared.
   Окно не закрывать: вместе с ним остановятся API, туннели и Expo. Пока окно открыто, компьютер сам не засыпает.
   QR-код и ссылка для Expo Go выводятся в конце; адрес может меняться при каждом запуске.
 #>
@@ -42,7 +42,7 @@ function Start-Tunnel($name, $port) {
 }
 
 try {
-  foreach ($port in 4000, 8081) {
+  foreach ($port in 4000, 8081, 8082) {
     if (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) { throw "Порт $port занят. Остановите прежний запуск MyDoc и повторите." }
   }
   if ($Public -and -not (Get-Command cloudflared -ErrorAction SilentlyContinue)) {
@@ -68,7 +68,8 @@ try {
   if ($Public) {
     Write-Host '3/4 Адреса в интернете...'
     $apiUrl = Start-Tunnel 'tunnel-api' 4000
-    $appUrl = Start-Tunnel 'tunnel-app' 8081
+    Start-Part 'proxy' $root 'node demo-proxy.js' | Out-Null # наружу — только сборка приложения
+    $appUrl = Start-Tunnel 'tunnel-app' 8082
     $env:EXPO_PUBLIC_API_URL = "$apiUrl/api/v1"
     $env:EXPO_PACKAGER_PROXY_URL = $appUrl
     $expoArgs = '--localhost --no-dev --minify --clear' # --clear: адрес API вшит в сборку, старый кэш не годится
@@ -93,6 +94,7 @@ try {
       Write-Host ("    сборка {0}: {1:N1} МБ" -f $os, ($size / 1MB))
     }
   }
+  Set-Content (Join-Path $logs 'link.txt') $link -Encoding ascii
   $qr = Join-Path $logs 'expo-qr.png'
   Push-Location (Join-Path $root 'apps\mobile')
   node -e "require('qrcode').toFile(process.argv[1], process.argv[2], { width: 600, margin: 3 })" $qr $link

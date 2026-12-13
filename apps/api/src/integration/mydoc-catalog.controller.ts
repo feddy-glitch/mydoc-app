@@ -1,4 +1,4 @@
-import { Controller, Delete, ForbiddenException, Get, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
+import { ConflictException, Controller, Delete, ForbiddenException, Get, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import type { AuthUser } from '../auth/auth.types.ts';
@@ -83,6 +83,9 @@ export class MyDocCatalogController {
   async book(@CurrentUser() u: AuthUser, @ZBody(BookSchema) b: z.infer<typeof BookSchema>) {
     const patient = linkedPatient(u);
     if (!patient) throw new ForbiddenException('Эта учётная запись не связана с пациентом MyDoc');
+    // Демо открыто для всех: не даём заполнить тестовое расписание MyDoc
+    const today = await this.prisma.auditLog.count({ where: { actorId: u.id, action: 'mydoc.book', createdAt: { gte: new Date(Date.now() - 86_400_000) } } });
+    if (today >= 20) throw new ConflictException('За сутки можно создать не больше 20 записей в MyDoc');
     const r = await this.api.book({ branch_id: b.branch, master_id: b.staff, service: b.service, day: b.date, time_from: b.time, cl_id: patient });
     await this.audit.log(u, 'mydoc.book', { entity: 'MyDocAppointment', entityId: String(r.id) });
     return { id: r.id, date: r.day, time: r.time_from };

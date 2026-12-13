@@ -199,7 +199,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
           invalidate();
         } catch {}
       });
-      // Резервная периодическая синхронизация
+      // Резервная синхронизация: бесплатный туннель Cloudflare не пропускает SSE, без неё изменения не дошли бы
+      // shortcut: опрос каждые 10 с, с постоянным HTTPS-адресом вернуть 60 с
       poll = setInterval(async () => {
         try {
           const r = await get<{ events: unknown[]; lastSeq: number }>(`/sync/changes?since=${seq.current}`);
@@ -207,7 +208,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setLastSync(new Date());
           if (r.data.events.length) invalidate();
         } catch {}
-      }, 60000);
+      }, 10000);
     };
     const stop = () => {
       es?.removeAllEventListeners();
