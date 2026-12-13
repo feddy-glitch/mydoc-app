@@ -5,10 +5,13 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "kz.mydoc.app"
+      "bundleIdentifier": "kz.mydoc.app",
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Приложение подключается к серверу MyDoc в вашей Wi-Fi сети."
+      }
     },
     "android": {
       "adaptiveIcon": {

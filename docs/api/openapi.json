@@ -3143,6 +3143,165 @@
           "demo"
         ]
       }
+    },
+    "/api/v1/mydoc/status": {
+      "get": {
+        "operationId": "MyDocCatalogController_status",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Подключён ли каталог MyDoc (задан ли токен)",
+        "tags": [
+          "mydoc"
+        ]
+      }
+    },
+    "/api/v1/mydoc/branches": {
+      "get": {
+        "operationId": "MyDocCatalogController_branches",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Филиалы MyDoc",
+        "tags": [
+          "mydoc"
+        ]
+      }
+    },
+    "/api/v1/mydoc/services": {
+      "get": {
+        "operationId": "MyDocCatalogController_services",
+        "parameters": [
+          {
+            "name": "branch",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Услуги MyDoc, на которые есть свободное время",
+        "tags": [
+          "mydoc"
+        ]
+      }
+    },
+    "/api/v1/mydoc/staff": {
+      "get": {
+        "operationId": "MyDocCatalogController_staff",
+        "parameters": [
+          {
+            "name": "branch",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "service",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Врачи MyDoc, оказывающие услугу",
+        "tags": [
+          "mydoc"
+        ]
+      }
+    },
+    "/api/v1/mydoc/day": {
+      "get": {
+        "operationId": "MyDocCatalogController_day",
+        "parameters": [
+          {
+            "name": "branch",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "service",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "staff",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "date",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Свободные окна врача MyDoc на день (без date — первый доступный)",
+        "tags": [
+          "mydoc"
+        ]
+      }
     }
   },
   "info": {

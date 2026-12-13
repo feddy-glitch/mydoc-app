@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { BookingResult, SlotPicker } from '../../components/booking';
 import { Btn, Card, Chip, Confirm, Field, Loading, Row, Screen, Txt } from '../../components/ui';
 import { mutate, rawGet } from '../../lib/api';
-import { useApp } from '../../lib/app';
+import { useApi, useApp } from '../../lib/app';
 import { fmtDay, fmtTime } from '../../lib/format';
 import { prefs } from '../../lib/secure';
 
@@ -90,6 +90,7 @@ export default function Book() {
     }
   };
 
+  const mydoc = useApi<{ enabled: boolean }>('/mydoc/status');
   const titles = [t('chooseCity'), t('chooseClinic'), t('chooseBranch'), t('chooseSpecialty'), t('chooseDoctor'), t('chooseTime'), t('confirmBooking')];
   const s = STEPS[step];
 
@@ -103,6 +104,7 @@ export default function Book() {
 
       {data.loading ? <Loading /> : data.error ? <Txt color={c.danger}>{data.error}</Txt> : (
         <>
+          {s === 'city' && mydoc.data?.enabled ? <Row icon="cloud-outline" title={t('mydocCatalog')} subtitle={t('mydocSource')} onPress={() => router.push('/mydoc')} /> : null}
           {s === 'city' && data.cities?.map((x: string) => <Row key={x} icon="location-outline" title={x} onPress={() => go({ city: x }, 1)} />)}
           {s === 'clinic' && data.clinics?.map((x: any) => <Row key={x.id} icon="business-outline" title={x.name} subtitle={`★ ${x.description}`} onPress={() => go({ clinicId: x.id }, 2)} />)}
           {s === 'clinic' && data.facilities?.length ? <Row icon="call-outline" title={t('facilities')} subtitle={t('noOnlineBooking')} onPress={() => router.push({ pathname: '/facilities', params: { city: d.city! } })} /> : null}

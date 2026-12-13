@@ -10,7 +10,7 @@
     "db:seed": "tsc -p . && node dist/seed/seed.js",
     "db:reset": "prisma migrate reset --force && npm run db:seed",
     "typecheck": "tsc --noEmit -p .",
-    "test": "tsc -p . && node --test dist/catalog/follows.test.js",
+    "test": "tsc -p . && node --test dist/catalog/follows.test.js dist/integration/mydoc-api.test.js",
     "postinstall": "prisma generate"
   },
   "keywords": [],

@@ -75,7 +75,7 @@ export default function AppointmentDetail() {
 
       <View style={{ gap: 10 }}>
         <Btn title={t('route')} icon="navigate-outline" variant="outline" onPress={() => openRoute(a.branch)} />
-        <Btn title={`${t('call')}: ${a.branch.clinic.phone || a.branch.phone}`} icon="call-outline" variant="outline" onPress={() => Linking.openURL(`tel:${(a.branch.phone || '').replace(/\s/g, '')}`)} />
+        <Btn title={`${t('call')}: ${a.branch.phone}`} icon="call-outline" variant="outline" onPress={() => Linking.openURL(`tel:${a.branch.phone.replace(/\s/g, '')}`)} />
         <Btn title={t('scheduleAndBook')} icon="calendar-outline" variant="outline" onPress={() => router.push({ pathname: '/doctor/[id]', params: { id: a.doctorId, ...(user?.role === 'RELATIVE' ? { patientId: a.patientId, patientName: a.patient.fullName } : {}) } })} />
         {active ? <Btn title={t('reschedule')} icon="swap-horizontal-outline" variant="outline" onPress={() => setResched(!resched)} /> : null}
         {active ? <Btn title={t('cancelAppointment')} icon="close-circle-outline" variant="danger" onPress={() => setAskCancel(true)} /> : null}

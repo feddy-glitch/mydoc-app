@@ -46,8 +46,9 @@ export function Screen({ children, scroll = true, title, back = true }: { childr
       </View>
     </View>
   ) : null;
+  // На iOS место под клавиатуру у прокручиваемых экранов оставляет сам ScrollView, второй отступ не нужен
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={Platform.OS === 'ios' ? (scroll ? undefined : 'padding') : 'height'}>
       <NetworkBar />
       {scroll ? (
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 96 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>

@@ -22,6 +22,8 @@ import { DemoController } from './demo/demo.controller.ts';
 import { DoctorController } from './doctor/doctor.controller.ts';
 import { EventsController } from './events/events.controller.ts';
 import { EventsService } from './events/events.service.ts';
+import { MyDocApi } from './integration/mydoc-api.ts';
+import { MyDocCatalogController } from './integration/mydoc-catalog.controller.ts';
 import { HttpMyDocConnector } from './integration/http-mydoc.connector.ts';
 import { MockMyDocConnector } from './integration/mock-mydoc.connector.ts';
 import { MYDOC_CONNECTOR } from './integration/mydoc-connector.ts';
@@ -31,15 +33,16 @@ import { MeController } from './patients/me.controller.ts';
 @Module({
   controllers: [
     HealthController, AuthController, CatalogController, AppointmentsController, ClinicalController,
-    DelegationsController, MeController, DoctorController, AdminController, EventsController, DemoController,
+    DelegationsController, MeController, DoctorController, AdminController, EventsController, DemoController, MyDocCatalogController,
   ],
   providers: [
     PrismaService, AuditService, AccessService, EventsService, NotificationsService, AuthService,
-    SlotsService, FollowsService, AppointmentsService, ClinicalService, SyncWorker,
+    SlotsService, FollowsService, AppointmentsService, ClinicalService, SyncWorker, MyDocApi,
     {
       provide: MYDOC_CONNECTOR,
       // Demo Mode ↔ Integration Mode переключается переменной MYDOC_MODE
-      useFactory: () => (process.env.MYDOC_MODE === 'integration' ? new HttpMyDocConnector(process.env.MYDOC_API_URL) : new MockMyDocConnector()),
+      inject: [MyDocApi],
+      useFactory: (api: MyDocApi) => (process.env.MYDOC_MODE === 'integration' ? new HttpMyDocConnector(api) : new MockMyDocConnector()),
     },
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },

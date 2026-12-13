@@ -8,6 +8,6 @@
     "api": "npm --prefix apps/api run dev",
     "web": "npm --prefix apps/web run dev",
     "mobile": "npm --prefix apps/mobile start",
-    "typecheck": "npm --prefix apps/api run typecheck && (cd apps/web && npx tsc --noEmit) && (cd apps/mobile && npx tsc --noEmit)"
+    "typecheck": "npm --prefix apps/api run typecheck && node apps/web/node_modules/typescript/bin/tsc --noEmit -p apps/web && node apps/mobile/node_modules/typescript/bin/tsc --noEmit -p apps/mobile"
   }
 }

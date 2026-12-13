@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Switch, View } from 'react-native';
 import { SlotPicker } from '../../components/booking';
 import { Btn, Card, Chip, ErrorView, H2, Loading, Screen, Txt } from '../../components/ui';
@@ -103,12 +103,15 @@ export default function DoctorScreen() {
         </View>
       ) : null}
       {branches.map((b) => (
-        <Card key={b.id} onPress={branches.length > 1 ? () => setBranch(b.id) : undefined} label={`${b.name}. ${b.address}`} style={b.id === branchId ? { borderColor: c.primary, borderWidth: 2 } : undefined}>
+        <Fragment key={b.id}>
+        <Card onPress={branches.length > 1 ? () => setBranch(b.id) : undefined} label={`${b.name}. ${b.address}`} style={b.id === branchId ? { borderColor: c.primary, borderWidth: 2 } : undefined}>
           <Txt weight="800">{b.id === branchId && branches.length > 1 ? '✓ ' : ''}{b.name}</Txt>
           <Txt muted>{b.clinic.name}</Txt>
           <Txt muted>{b.address}</Txt>
-          {b.id === branchId ? <Btn title={t('route')} icon="navigate-outline" variant="ghost" onPress={() => openRoute(b)} /> : null}
         </Card>
+        {/* Не внутри карточки: VoiceOver не видит кнопку в нажимаемом блоке */}
+        {b.id === branchId ? <Btn title={t('route')} icon="navigate-outline" variant="ghost" onPress={() => openRoute(b)} /> : null}
+        </Fragment>
       ))}
       {user?.role === 'PATIENT' || patient ? (
         <SlotPicker key={branchId} doctorId={id} branchId={branchId} onPick={(start) => router.push({ pathname: '/book', params: { doctorId: id, branchId, start, ...patient } })} />

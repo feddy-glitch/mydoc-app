@@ -1,13 +1,14 @@
 import type { Lang } from '../i18n';
 
 const LOCALE: Record<Lang, string> = { ru: 'ru-RU', kk: 'kk-KZ', en: 'en-GB' };
-const TZ = 'Asia/Almaty';
-const opt = (o: Intl.DateTimeFormatOptions) => ({ ...o, timeZone: TZ });
+// Время Казахстана — UTC+5. Сдвигаем сами: на телефонах со старой базой часовых поясов Asia/Almaty ещё UTC+6
+const kz = (iso: string) => new Date(new Date(iso).getTime() + 5 * 3600e3);
+const opt = (o: Intl.DateTimeFormatOptions) => ({ ...o, timeZone: 'UTC' });
 
-export const fmtTime = (iso: string, l: Lang = 'ru') => new Date(iso).toLocaleTimeString(LOCALE[l], opt({ hour: '2-digit', minute: '2-digit' }));
-export const fmtDate = (iso: string, l: Lang = 'ru') => new Date(iso).toLocaleDateString(LOCALE[l], opt({ day: 'numeric', month: 'long', year: 'numeric' }));
-export const fmtDay = (iso: string, l: Lang = 'ru') => new Date(iso).toLocaleDateString(LOCALE[l], opt({ weekday: 'long', day: 'numeric', month: 'long' }));
-export const fmtShort = (iso: string, l: Lang = 'ru') => new Date(iso).toLocaleDateString(LOCALE[l], opt({ weekday: 'short', day: 'numeric', month: 'short' }));
+export const fmtTime = (iso: string, l: Lang = 'ru') => kz(iso).toLocaleTimeString(LOCALE[l], opt({ hour: '2-digit', minute: '2-digit' }));
+export const fmtDate = (iso: string, l: Lang = 'ru') => kz(iso).toLocaleDateString(LOCALE[l], opt({ day: 'numeric', month: 'long', year: 'numeric' }));
+export const fmtDay = (iso: string, l: Lang = 'ru') => kz(iso).toLocaleDateString(LOCALE[l], opt({ weekday: 'long', day: 'numeric', month: 'long' }));
+export const fmtShort = (iso: string, l: Lang = 'ru') => kz(iso).toLocaleDateString(LOCALE[l], opt({ weekday: 'short', day: 'numeric', month: 'short' }));
 
 /** 0 = Вс … 6 = Сб, как в графике врача. 2023-01-01 — воскресенье */
 export const fmtWeekday = (wd: number, l: Lang = 'ru') => new Date(`2023-01-0${wd + 1}T06:00:00Z`).toLocaleDateString(LOCALE[l], opt({ weekday: 'long' }));
