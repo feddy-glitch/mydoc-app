@@ -20,7 +20,7 @@
 Установите на телефон [Expo Go](https://expo.dev/go) для SDK 58 и откройте в нём действующую ссылку:
 
 ```
-exps://workforce-occupations-licensing-tutorial.trycloudflare.com
+exps://ascii-gets-belongs-typing.trycloudflare.com
 ```
 
 ![QR-код для Expo Go](docs/expo-qr.png)
