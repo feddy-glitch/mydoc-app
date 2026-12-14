@@ -20,7 +20,7 @@
 Установите на телефон [Expo Go](https://expo.dev/go) для SDK 58 и откройте в нём действующую ссылку:
 
 ```
-exps://phillips-asked-graduates-newbie.trycloudflare.com
+exps://workforce-occupations-licensing-tutorial.trycloudflare.com
 ```
 
 ![QR-код для Expo Go](docs/expo-qr.png)
